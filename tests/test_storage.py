@@ -82,3 +82,15 @@ def test_append_measure_refuses_unknown_header():
     with pytest.raises(ValueError):
         storage.append_measure(sheet, "x", Inputs(), compute_scores(Inputs()), NOW)
     assert len(sheet.rows) == 1  # rien n'a été écrit
+
+
+def test_append_measure_upgrades_header_from_previous_version():
+    """Une feuille déjà au format v2 (sans `days_recorded`) reçoit le nouvel en-tête complet."""
+    v2_header = [c for c in storage.ALL_COLUMNS if c != "days_recorded"]
+    sheet = FakeSheet([v2_header, ["ancien", "2026-01-01", "10", "10", "10", "x"]])
+    inputs = Inputs(days_recorded=2)
+    storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW)
+    assert sheet.rows[0] == storage.ALL_COLUMNS
+    df = storage.parse_history(sheet.get_all_values())
+    assert df.loc[1, "days_recorded"] == "2"
+    assert df.loc[0, "days_recorded"] == ""  # anciennes lignes : colonne vide
