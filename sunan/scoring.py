@@ -1,9 +1,12 @@
 """Calcul des indicateurs (fonctions pures, sans Streamlit) pour pouvoir les tester."""
 from dataclasses import dataclass, asdict
+from datetime import date, timedelta
 
 # Incrémenter à chaque changement de formule : la version est enregistrée avec chaque mesure,
 # ce qui permet de recalculer ou comparer l'historique plus tard.
-FORMULA_VERSION = 1
+# v1 : accumulation déclarée avec un curseur.
+# v2 : accumulation mesurée à partir de la régularité des enregistrements.
+FORMULA_VERSION = 2
 
 FOCUS_OPTIONS = ["عالم الأشياء", "عالم الأشخاص", "عالم الأفكار"]
 FOCUS_FACTORS = {"عالم الأشياء": 0.5, "عالم الأشخاص": 0.9, "عالم الأفكار": 1.4}
@@ -21,7 +24,7 @@ DIAG_EFFECTIVE = "🌟 فعالية سننية"
 class Inputs:
     """Toutes les réponses de l'utilisateur pour une mesure."""
     idea_focus: str = "عالم الأشخاص"
-    accumulation: int = 5      # 0-10
+    accumulation: float = 5    # 0-10, mesurée par measure_accumulation()
     d_hours: float = 4.0       # heures de navigation par jour, 0-16
     p_ratio: float = 0.2       # part productive de ces heures, 0-1
     projects: int = 0          # 0-50
@@ -73,6 +76,80 @@ def compute_scores(i: Inputs) -> Scores:
     else:
         diag = DIAG_EFFECTIVE
     return Scores(eff, def_s, coh, diag)
+
+
+@dataclass(frozen=True)
+class Accumulation:
+    score: float      # 0-10
+    streak: int       # jours consécutifs avec une mesure, jusqu'à aujourd'hui inclus
+    days_7: int       # jours avec une mesure sur les 7 derniers jours (aujourd'hui inclus)
+
+
+def measure_accumulation(saved_dates, today=None):
+    """Mesure l'accumulation (sunna de Berghout) à partir des jours enregistrés.
+
+    La mesure en cours compte pour aujourd'hui. Le score sur 10 combine à parts égales :
+    - la régularité : nombre de jours actifs sur les 7 derniers ;
+    - la continuité : série de jours consécutifs, plafonnée à 7.
+    Un premier jour vaut donc 1,4/10 et une semaine complète 10/10.
+    """
+    today = today or date.today()
+    days = {d.date() if hasattr(d, "date") else d for d in saved_dates if d is not None and d == d}
+    days = {d for d in days if d <= today}
+    days.add(today)
+
+    streak = 0
+    day = today
+    while day in days:
+        streak += 1
+        day -= timedelta(days=1)
+
+    days_7 = sum(1 for d in days if today - d < timedelta(days=7))
+    score = round(10 * (0.5 * days_7 / 7 + 0.5 * min(streak, 7) / 7), 1)
+    return Accumulation(score, streak, days_7)
+
+
+def explain_scores(i: Inputs):
+    """Détaille ce qui compose chaque indicateur.
+
+    Retourne {"eff": [(libellé, points), ...], "def_s": [...], "coh": [...]} ;
+    pour chaque indicateur, la somme des points est égale au score affiché.
+    """
+    s = compute_scores(i)
+
+    q = i.quality / 5
+    eff_parts = [
+        ("أساس ثابت", 15.0),
+        ("نسبة الإنتاج × الجودة", i.p_ratio * 80 * q),
+        ("المشاريع المنجزة × الجودة", i.projects * 20 * q),
+        ("ساعات التصفح", -i.d_hours * 3),
+    ]
+    eff_base = sum(v for _, v in eff_parts)
+    eff_factor = 0.8 + (i.accumulation / 25)
+    eff_parts.append((f"التراكمية (×{eff_factor:.2f})", eff_base * eff_factor - eff_base))
+
+    total_int = i.orig + i.replies + 0.1
+    def_parts = [
+        ("البصمة الأصلية مقابل الردود", (i.orig / total_int) * 60),
+        ("الاتزان", (i.emotion / 10) * 40),
+    ]
+    def_base = sum(v for _, v in def_parts)
+    focus_factor = FOCUS_FACTORS[i.idea_focus]
+    def_parts.append((f"محور التركيز (×{focus_factor})", def_base * focus_factor - def_base))
+
+    coh_parts = [("وضوح الغاية", i.align * 10.0)]
+    if i.team:
+        coh_parts.append(("العمل الجماعي (+20%)", i.align * 10 * 0.2))
+    if i.idea_focus == "عالم الأفكار" and i.accumulation > 7:
+        coh_parts.append(("عالم الأفكار مع تراكمية عالية", 10.0))
+
+    result = {}
+    for key, parts, final in (("eff", eff_parts, s.eff), ("def_s", def_parts, s.def_s), ("coh", coh_parts, s.coh)):
+        gap = final - sum(v for _, v in parts)
+        if abs(gap) >= 0.005:
+            parts = parts + [("حدّ المقياس (بين 5 و100)", gap)]
+        result[key] = parts
+    return result
 
 
 def calculate_time_audit(daily_hours, productive_ratio=0.0):
@@ -142,3 +219,23 @@ def compare_to_cohort(df, user_name, recent_n=5, column="Score_Eff"):
     cohort = float(per_user.mean())
     user = float(per_user[user_name]) if user_name in per_user.index else None
     return user, cohort
+
+
+INDICATORS = [("Score_Eff", "الفعالية"), ("Score_Def", "المناعة"), ("Score_Coh", "التماسك")]
+
+
+def daily_trend(user_df, window_days=7):
+    """Moyenne par jour des 3 indicateurs, et leur tendance (moyenne glissante sur `window_days` jours).
+
+    Retourne un DataFrame indexé par jour, avec pour chaque indicateur la colonne du jour
+    (ex. "Score_Eff") et sa tendance (ex. "Score_Eff_trend").
+    """
+    import pandas as pd
+
+    cols = [c for c, _ in INDICATORS]
+    df = user_df.dropna(subset=["Date"])
+    if df.empty:
+        return pd.DataFrame(columns=cols + [f"{c}_trend" for c in cols])
+    daily = df.groupby(df["Date"].dt.normalize())[cols].mean().sort_index()
+    trend = daily.rolling(f"{window_days}D").mean().add_suffix("_trend")
+    return daily.join(trend)

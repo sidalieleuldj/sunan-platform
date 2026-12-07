@@ -1,4 +1,5 @@
 """Tests de bout en bout de l'interface avec streamlit.testing (Google Sheets simulé)."""
+from datetime import date, timedelta
 from pathlib import Path
 
 import gspread
@@ -69,13 +70,20 @@ def test_analyse_save_and_history(fake_sheet):
     at.sidebar.text_input[0].set_value("سيدي").run()
     _click(at, "تحليل")
     assert not at.exception
-    assert [m.value for m in at.metric] == ["96h", "13 كتاب", "6 ختمة"]
+    assert [m.value for m in at.main.metric] == ["96h", "13 كتاب", "6 ختمة"]
+    # Dernière mesure de « سيدي » trop ancienne : seule celle d'aujourd'hui compte
+    assert at.sidebar.metric[0].value == "1.4 / 10"
+    # Une explication sous chacune des 3 jauges
+    assert sum("لماذا هذه النتيجة" in e.label for e in at.expander) == 3
 
     _click(at, "حفظ")
     assert not at.exception and not at.error
     assert any("تم التوثيق" in s.value for s in at.success)
     assert fake_sheet.rows[0] == storage.ALL_COLUMNS
-    assert fake_sheet.rows[-1][0] == "سيدي" and len(fake_sheet.rows[-1]) == len(storage.ALL_COLUMNS)
+    saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
+    assert saved["Name"] == "سيدي" and len(fake_sheet.rows[-1]) == len(storage.ALL_COLUMNS)
+    assert saved["Formula_Version"] == "2"
+    assert saved["accumulation"] == "1.4"  # valeur mesurée, enregistrée avec la mesure
     assert fake_sheet.opened["count"] == 1  # connexion mise en cache
 
     # 3 jauges + radar + historique
@@ -93,3 +101,27 @@ def test_empty_name_and_default_name_are_refused(fake_sheet):
     _click(at, "حفظ")
     assert any("اسم مستخدم حقيقي" in e.value for e in at.error)
     assert len(fake_sheet.rows) == 3  # rien n'a été ajouté
+
+
+def test_accumulation_is_measured_from_recent_saves(fake_sheet):
+    today = date.today()
+    for days_ago in (1, 2):
+        d = (today - timedelta(days=days_ago)).strftime("%Y-%m-%d")
+        fake_sheet.rows.append(["سيدي", d, "50", "50", "50", "x"])
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    assert not at.exception
+    # Hier, avant-hier et aujourd'hui : 3 jours consécutifs, 3 jours sur 7 -> 10 * 3/7
+    assert at.sidebar.metric[0].value == "4.3 / 10"
+    assert any("3 يوم متتالٍ" in c.value for c in at.sidebar.caption)
+    _click(at, "تحليل")
+    assert not at.exception
+    assert at.session_state["res"]["inputs"].accumulation == 4.3
+
+
+def test_user_whose_saved_dates_are_all_invalid_does_not_crash(fake_sheet):
+    fake_sheet.rows.append(["sans-date", "pas une date", "50", "50", "50", "x"])
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("sans-date").run()
+    assert not at.exception
+    assert any("لا توجد بيانات تاريخية" in i.value for i in at.info)

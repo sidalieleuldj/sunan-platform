@@ -1,12 +1,14 @@
 import itertools
+from datetime import date, timedelta
 
 import pandas as pd
 import pytest
 
 from sunan.scoring import (
     DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE,
-    Inputs, calculate_time_audit, compare_to_cohort, compute_scores,
-    get_civilization_stage, get_resources, normalize_user_name, validate_inputs,
+    FORMULA_VERSION, Inputs, calculate_time_audit, compare_to_cohort, compute_scores,
+    daily_trend, explain_scores, get_civilization_stage, get_resources, measure_accumulation,
+    normalize_user_name, validate_inputs,
 )
 
 
@@ -134,3 +136,66 @@ def test_compare_to_cohort_keeps_save_order_for_same_day_measures():
     df = _df([("a", "2026-01-01", score) for score in range(17)])
     user, _ = compare_to_cohort(df, "a")
     assert user == 14  # moyenne de 12, 13, 14, 15, 16
+
+
+# --- Phase 2 : accumulation mesurée, explications, tendance ---
+
+TODAY = date(2026, 1, 10)
+
+
+def _days_ago(*offsets):
+    return [TODAY - timedelta(days=o) for o in offsets]
+
+
+def test_formula_version_is_2():
+    assert FORMULA_VERSION == 2
+
+
+@pytest.mark.parametrize("saved, score, streak, days_7", [
+    ([], 1.4, 1, 1),                                  # premier jour
+    (_days_ago(1), 2.9, 2, 2),                        # hier + aujourd'hui
+    (_days_ago(1, 2, 3, 4, 5, 6), 10.0, 7, 7),        # semaine complète
+    (_days_ago(1, 2, 3, 4, 5, 6, 7, 8, 9), 10.0, 10, 7),  # série plafonnée à 7
+    (_days_ago(2, 3, 4), 3.6, 1, 4),                  # série cassée hier
+    (_days_ago(8, 9, 10), 1.4, 1, 1),                 # activité trop ancienne
+    (_days_ago(0, 0, 1), 2.9, 2, 2),                  # plusieurs mesures le même jour
+])
+def test_measure_accumulation(saved, score, streak, days_7):
+    acc = measure_accumulation(saved, TODAY)
+    assert (acc.score, acc.streak, acc.days_7) == (score, streak, days_7)
+
+
+def test_measure_accumulation_accepts_timestamps_and_ignores_missing_or_future():
+    saved = [pd.Timestamp(TODAY - timedelta(days=1)), pd.NaT, None, TODAY + timedelta(days=3)]
+    acc = measure_accumulation(saved, TODAY)
+    assert (acc.streak, acc.days_7) == (2, 2)
+
+
+def test_explanations_add_up_to_each_score():
+    """Pour chaque indicateur, la somme des facteurs expliqués = le score affiché."""
+    for combo in GRID[::7]:
+        i = Inputs(*combo)
+        s = compute_scores(i)
+        parts = explain_scores(i)
+        for key, final in (("eff", s.eff), ("def_s", s.def_s), ("coh", s.coh)):
+            assert sum(v for _, v in parts[key]) == pytest.approx(final, abs=0.01), (combo, key)
+
+
+def test_explanation_mentions_clamp_only_when_needed():
+    low = explain_scores(Inputs(d_hours=16, p_ratio=0))  # score plancher à 5
+    assert low["eff"][-1][0].startswith("حدّ المقياس")
+    normal = explain_scores(Inputs())
+    assert not any(label.startswith("حدّ المقياس") for label, _ in normal["eff"])
+
+
+def test_daily_trend_averages_per_day_and_over_7_days():
+    df = pd.DataFrame({
+        "Name": ["a"] * 4,
+        "Date": pd.to_datetime(["2026-01-01", "2026-01-01", "2026-01-03", "2026-01-20"]),
+        "Score_Eff": [10, 30, 50, 90], "Score_Def": [0, 0, 0, 0], "Score_Coh": [100, 100, 100, 100],
+    })
+    t = daily_trend(df)
+    assert list(t.index.strftime("%Y-%m-%d")) == ["2026-01-01", "2026-01-03", "2026-01-20"]
+    assert t["Score_Eff"].tolist() == [20, 50, 90]           # moyenne du jour
+    assert t["Score_Eff_trend"].tolist() == [20, 35, 90]     # fenêtre de 7 jours
+    assert daily_trend(df.iloc[0:0]).empty

@@ -7,8 +7,9 @@ import streamlit as st
 
 from sunan import storage
 from sunan.scoring import (
-    DEFAULT_USER_NAME, FOCUS_OPTIONS, Inputs, calculate_time_audit, compare_to_cohort,
-    compute_scores, get_civilization_stage, get_resources, normalize_user_name, validate_inputs,
+    DEFAULT_USER_NAME, FOCUS_OPTIONS, INDICATORS, Inputs, calculate_time_audit, compare_to_cohort,
+    compute_scores, daily_trend, explain_scores, get_civilization_stage, get_resources,
+    measure_accumulation, normalize_user_name, validate_inputs,
 )
 
 # --- 1. CONFIGURATION INITIALE ---
@@ -20,6 +21,8 @@ if 'dark_mode' not in st.session_state:
 # --- 2. THEME & CSS ---
 bg_color = "#121212" if st.session_state.dark_mode else "#f8f9fa"
 text_color = "#ffffff" if st.session_state.dark_mode else "#000000"
+# Couleurs des 3 indicateurs dans l'historique (palette validée daltonisme, une variante par mode)
+SERIES_COLORS = ["#338ced", "#e76624", "#00a888"] if st.session_state.dark_mode else ["#257de0", "#f47230", "#00b894"]
 card_bg = "#1e1e1e" if st.session_state.dark_mode else "#ffffff"
 slider_track = "linear-gradient(90deg, #ffd700 0%, #4caf50 100%)" if st.session_state.dark_mode else "linear-gradient(90deg, #c9a44c 0%, #1e5631 100%)"
 
@@ -88,6 +91,27 @@ def create_gauge(value, title):
     fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'color': text_color, 'family': "Cairo"}, height=220, margin=dict(l=20, r=20, t=40, b=20))
     return fig
 
+def show_explanation(parts):
+    """Affiche ce qui compose un score : une ligne par facteur, avec son effet en points."""
+    with st.expander("🔍 لماذا هذه النتيجة؟"):
+        # \u2066 ... \u2069 : isole le nombre en gauche-à-droite pour que le signe reste devant (« +15.0 »)
+        lines = [f"- {label}: **\u2066{value:+.1f}\u2069**" for label, value in parts if abs(value) >= 0.05]
+        st.markdown("\n".join(lines) if lines else "- لا توجد عوامل مؤثرة")
+        st.caption(f"المجموع = \u2066{sum(v for _, v in parts):.1f}\u2069")
+
+def spread_labels(points, min_gap):
+    """Écarte verticalement des étiquettes [(y, texte)] d'au moins `min_gap`, en restant dans [0, 100]."""
+    ordered = sorted(points)
+    ys = [y for y, _ in ordered]
+    for k in range(1, len(ys)):
+        ys[k] = max(ys[k], ys[k - 1] + min_gap)
+    overflow = ys[-1] - 100 if ys else 0
+    if overflow > 0:
+        ys = [y - overflow for y in ys]
+    return [(y, label) for y, (_, label) in zip(ys, ordered)]
+
+df_all, history_error = load_history_data()
+
 # --- 5. SIDEBAR ---
 daily_tasks = ["📅 سُنّة اليوم: اعتزل الجدال الرقمي.", "✍️ سُنّة اليوم: حوّل فكرة لمنشور.", "🧱 سُنّة اليوم: أكمل عملاً بدأت فيه بالأمس."]
 
@@ -97,6 +121,7 @@ with st.sidebar:
     st.image("https://cdn-icons-png.flaticon.com/512/2331/2331718.png", width=70)
     user_name = st.text_input("اسم المستخدم", DEFAULT_USER_NAME)
     clean_user_name = normalize_user_name(user_name)
+    user_history = df_all[df_all['Name'] == clean_user_name] if not df_all.empty else df_all
 
     if st.button("🌓 تغيير المظهر"):
         st.session_state.dark_mode = not st.session_state.dark_mode
@@ -108,7 +133,15 @@ with st.sidebar:
 
     st.markdown("### 🧠 المعايير السننية")
     idea_focus = st.select_slider("💡 محور التركيز (بن نبي)", options=FOCUS_OPTIONS, value="عالم الأشخاص")
-    accumulation = st.slider("🧱 التراكمية (برغوث)", 0, 10, 5, help="هل يبني يومك على أمسك؟")
+    # L'accumulation n'est plus déclarée : elle est mesurée à partir des jours enregistrés.
+    acc = measure_accumulation(user_history['Date'] if not user_history.empty else [])
+    st.metric("🧱 التراكمية (برغوث)", f"{acc.score:g} / 10",
+              help="تُحسب من انتظام حفظ قياساتك: نصفها لعدد أيام الحفظ في آخر 7 أيام، ونصفها لعدد الأيام المتتالية (حتى 7). قياس اليوم محسوب.")
+    st.caption(f"🔗 {acc.streak} يوم متتالٍ · 📅 {acc.days_7}/7 أيام هذا الأسبوع")
+    if history_error:
+        st.caption("⚠️ تعذّر تحميل السجل: التراكمية محسوبة على قياس اليوم فقط.")
+    elif acc.days_7 == 1:
+        st.caption("🌱 احفظ قياسك كل يوم لترتفع تراكميتك.")
 
     with st.expander("⚙️ المعايير الرقمية", expanded=False):
         d_hours = st.slider("ساعات التصفح", 0.0, 16.0, 4.0)
@@ -124,15 +157,13 @@ with st.sidebar:
     calc_btn = st.button("🚀 تحليل الوعي الحضاري")
 
 inputs = Inputs(
-    idea_focus=idea_focus, accumulation=int(accumulation), d_hours=float(d_hours), p_ratio=float(p_ratio),
+    idea_focus=idea_focus, accumulation=acc.score, d_hours=float(d_hours), p_ratio=float(p_ratio),
     projects=int(projects), quality=int(quality), orig=int(orig), replies=int(replies),
     emotion=int(emotion), align=int(align), team=bool(team),
 )
 
 # --- 6. DASHBOARD PRINCIPAL ---
 st.title("🕌 منصة السُّنَن الرقمية | Ultimate Ed.")
-
-df_all, history_error = load_history_data()
 
 if calc_btn:
     errors, warnings = validate_inputs(clean_user_name, inputs)
@@ -177,9 +208,16 @@ if isinstance(res, dict):
     # 3. KPIs
     st.markdown("---")
     k1, k2, k3 = st.columns(3)
-    with k1: st.plotly_chart(create_gauge(eff, "الفعالية"), width="stretch")
-    with k2: st.plotly_chart(create_gauge(def_s, "المناعة"), width="stretch")
-    with k3: st.plotly_chart(create_gauge(coh, "التماسك"), width="stretch")
+    explanation = explain_scores(res_inputs)
+    with k1:
+        st.plotly_chart(create_gauge(eff, "الفعالية"), width="stretch")
+        show_explanation(explanation["eff"])
+    with k2:
+        st.plotly_chart(create_gauge(def_s, "المناعة"), width="stretch")
+        show_explanation(explanation["def_s"])
+    with k3:
+        st.plotly_chart(create_gauge(coh, "التماسك"), width="stretch")
+        show_explanation(explanation["coh"])
 
     # 4. Rapport & Comparatif
     col_c, col_r = st.columns([1.2, 1])
@@ -235,30 +273,48 @@ elif not df_all.empty:
         else:
             st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
 
-    if not u_df.empty:
-        u_df = u_df.sort_values('Date', kind='stable')
+    # Les mesures sans date valide sont ignorées : si aucune ne reste, pas de graphique.
+    trend = daily_trend(u_df)
+    if not trend.empty:
         fig_h = go.Figure()
-        # 'lines+markers' pour voir un point même s'il n'y a qu'une mesure
-        fig_h.add_trace(go.Scatter(
-            x=u_df['Date'],
-            y=u_df['Score_Eff'],
-            mode='lines+markers',
-            name='الفعالية',
-            line=dict(color='#c9a44c', width=3),
-            marker=dict(size=8, color='#1e5631'),
-            fill='tozeroy',
-            fillcolor='rgba(201, 164, 76, 0.1)'
-        ))
+        for (col, label), color in zip(INDICATORS, SERIES_COLORS):
+            # Valeur de chaque jour : points discrets
+            fig_h.add_trace(go.Scatter(
+                x=trend.index, y=trend[col], mode='markers', name=label, legendgroup=label,
+                showlegend=False, marker=dict(size=8, color=color, opacity=0.35),
+                hovertemplate=f"{label} (اليوم): %{{y:.1f}}<extra></extra>",
+            ))
+            # Tendance sur 7 jours : ligne pleine
+            fig_h.add_trace(go.Scatter(
+                x=trend.index, y=trend[f"{col}_trend"], mode='lines+markers', name=label, legendgroup=label,
+                line=dict(color=color, width=2), marker=dict(size=8, color=color),
+                hovertemplate=f"{label} (متوسط 7 أيام): %{{y:.1f}}<extra></extra>",
+            ))
+        # Étiquettes directes en bout de ligne, écartées pour ne pas se chevaucher
+        last = [(trend[f"{col}_trend"].iloc[-1], label) for col, label in INDICATORS]
+        for y, label in spread_labels(last, min_gap=7):
+            fig_h.add_annotation(
+                x=trend.index[-1], y=y, text=label, showarrow=False,
+                xanchor='left', xshift=10, font=dict(color=text_color, family="Cairo"),
+            )
+
         fig_h.update_layout(
-            title="📈 مسار تطورك التاريخي",
+            title="📈 مسار تطورك التاريخي (النقاط: قيمة اليوم · الخطوط: متوسط 7 أيام)",
             paper_bgcolor='rgba(0,0,0,0)',
             plot_bgcolor='rgba(0,0,0,0)',
             font=dict(color=text_color, family="Cairo"),
-            yaxis=dict(range=[0, 100], title="نقطة الفعالية"),
-            xaxis=dict(title="التاريخ"),
-            hovermode="x unified"
+            yaxis=dict(range=[0, 100], title="النقاط", gridcolor='rgba(128,128,128,0.2)'),
+            xaxis=dict(title="التاريخ", showgrid=False),
+            hovermode="x unified",
+            legend=dict(orientation='h', y=-0.2),
+            margin=dict(r=80),
         )
         st.plotly_chart(fig_h, width="stretch")
+        with st.expander("📋 جدول القيم"):
+            table = trend[[c for c, _ in INDICATORS]].round(1)
+            table.columns = [label for _, label in INDICATORS]
+            table.index = table.index.strftime("%Y-%m-%d")
+            st.dataframe(table, width="stretch")
     else:
         st.info("👋 لا توجد بيانات تاريخية لهذا الاسم بعد. اضغط على 'حفظ' لبدء الرسم البياني.")
 else:
