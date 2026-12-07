@@ -1,0 +1,84 @@
+from datetime import datetime
+
+from sunan import storage
+from sunan.scoring import FORMULA_VERSION, Inputs, compute_scores
+
+NOW = datetime(2026, 12, 7, 14, 30, 0)
+
+
+class FakeSheet:
+    def __init__(self, rows):
+        self.rows = [list(r) for r in rows]
+
+    def row_values(self, n):
+        return list(self.rows[n - 1]) if len(self.rows) >= n else []
+
+    def update(self, range_name, values):
+        assert range_name == "A1"
+        if self.rows:
+            self.rows[0] = list(values[0])
+        else:
+            self.rows.append(list(values[0]))
+
+    def append_row(self, row, value_input_option=None):
+        self.rows.append(list(row))
+
+    def get_all_values(self):
+        return [list(r) for r in self.rows]
+
+
+def test_parse_history_old_and_new_rows():
+    rows = [
+        storage.BASE_COLUMNS,
+        [" سيدي ", "2026-01-01", "40,5", "30", "50", "x"],     # ancien format, virgule décimale
+        ["autre", "2026-01-02", "60", "abc", "50", "x", "extra"],
+        ["", "", "", "", "", ""],                                # ligne vide ignorée
+    ]
+    df = storage.parse_history(rows)
+    assert list(df.columns) == storage.ALL_COLUMNS
+    assert list(df["Name"]) == ["سيدي", "autre"]
+    assert df["Score_Eff"].tolist() == [40.5, 60.0]
+    assert df["Score_Def"].tolist() == [30.0, 0.0]
+    assert str(df["Date"].dtype).startswith("datetime64")
+
+
+def test_parse_history_empty():
+    assert storage.parse_history([]).empty
+    assert storage.parse_history([storage.BASE_COLUMNS]).empty
+
+
+def test_build_row_contains_all_inputs():
+    inputs = Inputs(team=True, projects=3)
+    row = storage.build_row("سيدي", inputs, compute_scores(inputs), NOW)
+    assert len(row) == len(storage.ALL_COLUMNS)
+    record = dict(zip(storage.ALL_COLUMNS, row))
+    assert record["Date"] == "2026-12-07"
+    assert record["Timestamp"] == "2026-12-07 14:30:00"
+    assert record["Formula_Version"] == str(FORMULA_VERSION)
+    assert record["team"] == "True" and record["projects"] == "3"
+
+
+def test_append_measure_upgrades_old_header_and_roundtrips():
+    sheet = FakeSheet([storage.BASE_COLUMNS, ["ancien", "2026-01-01", "10", "10", "10", "x"]])
+    inputs = Inputs()
+    storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW)
+    assert sheet.rows[0] == storage.ALL_COLUMNS
+    df = storage.parse_history(sheet.get_all_values())
+    assert list(df["Name"]) == ["ancien", "سيدي"]
+    assert df.loc[1, "Score_Eff"] == 12.6
+    assert df.loc[1, "d_hours"] == "4.0"
+
+
+def test_append_measure_on_empty_sheet_writes_header():
+    sheet = FakeSheet([])
+    inputs = Inputs()
+    storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW)
+    assert sheet.rows[0] == storage.ALL_COLUMNS and len(sheet.rows) == 2
+
+
+def test_append_measure_refuses_unknown_header():
+    import pytest
+    sheet = FakeSheet([["foo", "bar"]])
+    with pytest.raises(ValueError):
+        storage.append_measure(sheet, "x", Inputs(), compute_scores(Inputs()), NOW)
+    assert len(sheet.rows) == 1  # rien n'a été écrit

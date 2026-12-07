@@ -59,6 +59,29 @@
 
 ---
 
+## 🧑‍💻 Développement / التطوير
+
+```
+app.py              ← l'interface Streamlit uniquement
+sunan/scoring.py    ← le calcul des indicateurs (fonctions pures)
+sunan/storage.py    ← la lecture et l'écriture dans Google Sheets
+tests/              ← les tests automatiques
+```
+
+Lancer l'application et les tests en local :
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+streamlit run app.py
+python -m pytest -q
+```
+
+Les tests s'exécutent aussi automatiquement sur GitHub à chaque pull request (onglet **Actions**).
+
+**Format de la feuille Google :** les 6 premières colonnes (`Name, Date, Score_Eff, Score_Def, Score_Coh, Diagnosis`) restent inchangées. Les colonnes suivantes enregistrent l'heure, la version des formules (`Formula_Version`) et toutes les réponses. L'en-tête est complété automatiquement lors de la première sauvegarde.
+
+---
+
 ## 💬 اقتباسات ملهمة
 
 > "إن قضية الحضارة لا تحل بتكديس المنتجات، بل بحل مشكلة الإنسان." — *مالك بن نبي*

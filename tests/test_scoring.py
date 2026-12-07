@@ -1,0 +1,129 @@
+import itertools
+
+import pandas as pd
+import pytest
+
+from sunan.scoring import (
+    DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE,
+    Inputs, calculate_time_audit, compare_to_cohort, compute_scores,
+    get_civilization_stage, get_resources, normalize_user_name, validate_inputs,
+)
+
+
+def legacy_scores(idea_focus, accumulation, d_hours, p_ratio, projects, quality, orig, replies, emotion, align, team):
+    """Copie exacte des formules de l'ancien app.py (avant le découpage en modules)."""
+    focus_map = {"عالم الأشياء": 0.5, "عالم الأشخاص": 0.9, "عالم الأفكار": 1.4}
+    bennabi_factor = focus_map[idea_focus]
+    berghouth_factor = 0.8 + (accumulation / 25)
+    raw_points = (p_ratio * 80) + (projects * 20)
+    eff = max(min(round(((raw_points * (quality / 5)) - (d_hours * 3) + 15) * berghouth_factor, 2), 100), 5)
+    total_int = orig + replies + 0.1
+    def_s = max(min(round((((orig / total_int) * 60) + ((emotion / 10) * 40)) * bennabi_factor, 2), 100), 5)
+    coh = min(round(((align * 10) * (1.2 if team else 1.0)) + (10 if idea_focus == "عالم الأفكار" and accumulation > 7 else 0), 2), 100)
+    if idea_focus == "عالم الأشياء": diag = "🛑 التشيؤ (Chosification)"
+    elif accumulation < 3: diag = "🌪️ الهدر الزمني"
+    elif eff < 45: diag = "🛑 ركود حضاري"
+    elif def_s < 45: diag = "⚠️ جهد مكشوف"
+    else: diag = "🌟 فعالية سننية"
+    return eff, def_s, coh, diag
+
+
+GRID = list(itertools.product(
+    ["عالم الأشياء", "عالم الأشخاص", "عالم الأفكار"],  # idea_focus
+    [0, 2, 5, 8, 10],                                  # accumulation
+    [0.0, 4.0, 12.0],                                  # d_hours
+    [0.0, 0.5, 1.0],                                   # p_ratio
+    [0, 3],                                            # projects
+    [1, 5],                                            # quality
+    [0, 10],                                           # orig
+    [0, 20],                                           # replies
+    [0, 10],                                           # emotion
+    [3, 10],                                           # align
+    [False, True],                                     # team
+))
+
+
+def test_same_results_as_legacy_formula():
+    """Le découpage en modules ne doit changer aucun score."""
+    for combo in GRID:
+        s = compute_scores(Inputs(*combo))
+        assert (s.eff, s.def_s, s.coh, s.diag) == legacy_scores(*combo), combo
+
+
+def test_scores_stay_in_range():
+    for combo in GRID:
+        s = compute_scores(Inputs(*combo))
+        assert 5 <= s.eff <= 100
+        assert 5 <= s.def_s <= 100
+        assert 0 <= s.coh <= 100
+
+
+@pytest.mark.parametrize("inputs, expected", [
+    (Inputs(idea_focus="عالم الأشياء"), DIAG_THINGS),
+    (Inputs(accumulation=1), DIAG_WASTE),
+    (Inputs(), DIAG_STAGNATION),
+    (Inputs(projects=5, quality=5, d_hours=1, orig=0, replies=10, emotion=0), DIAG_EXPOSED),
+    (Inputs(projects=5, quality=5, d_hours=1, orig=10, replies=0, emotion=10), DIAG_EFFECTIVE),
+])
+def test_diagnosis(inputs, expected):
+    assert compute_scores(inputs).diag == expected
+
+
+def test_default_inputs_known_values():
+    s = compute_scores(Inputs())
+    assert (s.eff, s.def_s, s.coh) == (12.6, 26.85, 50.0)
+
+
+def test_time_audit_counts_only_unproductive_hours():
+    assert calculate_time_audit(4, 0.2) == (96.0, 13, 6)
+    assert calculate_time_audit(4) == (120, 17, 8)
+    assert calculate_time_audit(5, 1.0)[0] == 0
+
+
+@pytest.mark.parametrize("avg, prefix, pct", [(10, "🌑", 15), (40, "🌱", 40), (60, "🚀", 70), (80, "🏰", 90), (95, "⚖️", 100)])
+def test_civilization_stage(avg, prefix, pct):
+    name, value, _ = get_civilization_stage(avg, avg, avg)
+    assert name.startswith(prefix) and value == pct
+
+
+def test_resources_fallback():
+    assert len(get_resources(DIAG_EFFECTIVE)) == 2
+    assert get_resources("inconnu")[0].startswith("📖")
+
+
+def test_normalize_user_name():
+    assert normalize_user_name("  سيد   علي ") == "سيد علي"
+    assert normalize_user_name("") == ""
+
+
+def test_validate_inputs():
+    errors, _ = validate_inputs("", Inputs())
+    assert len(errors) == 1
+    errors, _ = validate_inputs("x", Inputs(d_hours=0, p_ratio=0, projects=0, orig=0, replies=0))
+    assert len(errors) == 1
+    errors, warnings = validate_inputs("x", Inputs(d_hours=12, p_ratio=0.8, projects=0, quality=5))
+    assert errors == [] and len(warnings) == 2
+
+
+def _df(rows):
+    df = pd.DataFrame(rows, columns=["Name", "Date", "Score_Eff"])
+    df["Date"] = pd.to_datetime(df["Date"])
+    return df
+
+
+def test_compare_to_cohort_uses_recent_average_not_best_score():
+    df = _df([
+        ("a", "2026-01-01", 100),  # ancien pic, ne doit plus dominer
+        ("a", "2026-01-02", 20), ("a", "2026-01-03", 20), ("a", "2026-01-04", 20),
+        ("a", "2026-01-05", 20), ("a", "2026-01-06", 20),
+        ("b", "2026-01-01", 60),
+    ])
+    user, cohort = compare_to_cohort(df, "a")
+    assert user == 20
+    assert cohort == 40  # moyenne de a (20) et b (60) : un utilisateur actif ne pèse pas plus
+
+
+def test_compare_to_cohort_unknown_user_and_empty():
+    df = _df([("b", "2026-01-01", 60)])
+    assert compare_to_cohort(df, "a") == (None, 60)
+    assert compare_to_cohort(pd.DataFrame(), "a") == (None, None)
