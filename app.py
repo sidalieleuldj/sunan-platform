@@ -236,7 +236,7 @@ elif not df_all.empty:
             st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
 
     if not u_df.empty:
-        u_df = u_df.sort_values('Date')
+        u_df = u_df.sort_values('Date', kind='stable')
         fig_h = go.Figure()
         # 'lines+markers' pour voir un point même s'il n'y a qu'une mesure
         fig_h.add_trace(go.Scatter(

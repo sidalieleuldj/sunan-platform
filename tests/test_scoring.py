@@ -127,3 +127,10 @@ def test_compare_to_cohort_unknown_user_and_empty():
     df = _df([("b", "2026-01-01", 60)])
     assert compare_to_cohort(df, "a") == (None, 60)
     assert compare_to_cohort(pd.DataFrame(), "a") == (None, None)
+
+
+def test_compare_to_cohort_keeps_save_order_for_same_day_measures():
+    """Plusieurs mesures le même jour : les 5 dernières sont celles enregistrées en dernier."""
+    df = _df([("a", "2026-01-01", score) for score in range(17)])
+    user, _ = compare_to_cohort(df, "a")
+    assert user == 14  # moyenne de 12, 13, 14, 15, 16

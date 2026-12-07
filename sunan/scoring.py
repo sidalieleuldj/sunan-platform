@@ -136,7 +136,8 @@ def compare_to_cohort(df, user_name, recent_n=5, column="Score_Eff"):
     """
     if df is None or df.empty:
         return None, None
-    ordered = df.sort_values("Date", na_position="first")
+    # Tri stable : à date égale, on garde l'ordre d'enregistrement dans la feuille.
+    ordered = df.sort_values("Date", na_position="first", kind="stable")
     per_user = ordered.groupby("Name")[column].apply(lambda s: s.tail(recent_n).mean())
     cohort = float(per_user.mean())
     user = float(per_user[user_name]) if user_name in per_user.index else None
