@@ -117,3 +117,11 @@ def test_accumulation_is_measured_from_recent_saves(fake_sheet):
     _click(at, "تحليل")
     assert not at.exception
     assert at.session_state["res"]["inputs"].accumulation == 4.3
+
+
+def test_user_whose_saved_dates_are_all_invalid_does_not_crash(fake_sheet):
+    fake_sheet.rows.append(["sans-date", "pas une date", "50", "50", "50", "x"])
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("sans-date").run()
+    assert not at.exception
+    assert any("لا توجد بيانات تاريخية" in i.value for i in at.info)

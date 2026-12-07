@@ -273,8 +273,9 @@ elif not df_all.empty:
         else:
             st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
 
-    if not u_df.empty:
-        trend = daily_trend(u_df)
+    # Les mesures sans date valide sont ignorées : si aucune ne reste, pas de graphique.
+    trend = daily_trend(u_df)
+    if not trend.empty:
         fig_h = go.Figure()
         for (col, label), color in zip(INDICATORS, SERIES_COLORS):
             # Valeur de chaque jour : points discrets
