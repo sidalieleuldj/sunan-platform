@@ -1,10 +1,15 @@
-import streamlit as st
-import pandas as pd
-import plotly.graph_objects as go
-import gspread
-from datetime import datetime
 import random
 import time
+
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from sunan import storage
+from sunan.scoring import (
+    DEFAULT_USER_NAME, FOCUS_OPTIONS, Inputs, calculate_time_audit, compare_to_cohort,
+    compute_scores, get_civilization_stage, get_resources, normalize_user_name, validate_inputs,
+)
 
 # --- 1. CONFIGURATION INITIALE ---
 st.set_page_config(page_title="منصة السُّنَن الرقمية - Ultimate", page_icon="🕌", layout="wide")
@@ -39,17 +44,11 @@ st.markdown(f"""
 </style>
 """, unsafe_allow_html=True)
 
-# --- 3. FONCTIONS UTILITAIRES ---
-SHEET_KEY = "1uXX-R40l8JQrPX8lcAxWbzxeeSs8Q5zaMF_DZ-R8TmE"
-HISTORY_COLUMNS = ['Name', 'Date', 'Score_Eff', 'Score_Def', 'Score_Coh', 'Diagnosis']
-
+# --- 3. ACCÈS AUX DONNÉES (Google Sheets, avec cache) ---
 @st.cache_resource(show_spinner=False)
 def _open_sheet():
-    """Ouvre la feuille une seule fois par session serveur (lève une exception en cas d'échec)."""
-    creds_info = dict(st.secrets["service_account"])
-    creds_info["private_key"] = creds_info["private_key"].replace("\\n", "\n")
-    client = gspread.service_account_from_dict(creds_info)
-    return client.open_by_key(SHEET_KEY).sheet1
+    """Ouvre la feuille une seule fois par processus serveur (lève une exception en cas d'échec)."""
+    return storage.open_sheet(st.secrets["service_account"])
 
 def get_google_sheet():
     """Retourne (sheet, message_erreur). sheet vaut None si la connexion échoue."""
@@ -69,20 +68,11 @@ def _fetch_history_rows():
 def load_history_data():
     """Retourne (DataFrame, message_erreur)."""
     try:
-        data = _fetch_history_rows()
+        return storage.parse_history(_fetch_history_rows()), None
     except Exception as e:
-        return pd.DataFrame(), str(e)
-    if len(data) <= 1:
-        return pd.DataFrame(), None
-    rows = [(r + [''] * len(HISTORY_COLUMNS))[:len(HISTORY_COLUMNS)] for r in data[1:]]
-    df = pd.DataFrame(rows, columns=HISTORY_COLUMNS)
-    df['Name'] = df['Name'].map(normalize_user_name)
-    for c in ['Score_Eff', 'Score_Def', 'Score_Coh']:
-        df[c] = pd.to_numeric(df[c].str.replace(',', '.'), errors='coerce').fillna(0)
-    df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
-    return df, None
+        return pd.DataFrame(columns=storage.ALL_COLUMNS), str(e)
 
-# --- 4. LOGIQUE & INTELLIGENCE ---
+# --- 4. GRAPHIQUES ---
 def create_gauge(value, title):
     fig = go.Figure(go.Indicator(
         mode = "gauge+number", value = value,
@@ -98,56 +88,6 @@ def create_gauge(value, title):
     fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'color': text_color, 'family': "Cairo"}, height=220, margin=dict(l=20, r=20, t=40, b=20))
     return fig
 
-def calculate_time_audit(daily_hours, productive_ratio=0.0):
-    """Calcule le coût d'opportunité du temps perdu (Bennabi's Equation).
-    Seule la part non productive des heures de navigation est comptée comme perdue."""
-    wasted_daily = daily_hours * (1 - productive_ratio)
-    monthly_hours = wasted_daily * 30
-    books_lost = int(monthly_hours / 7) # Moyenne 7h pour un livre moyen
-    quran_khatm = int(monthly_hours / 15) # Moyenne 15h pour une Khatma rapide
-    return monthly_hours, books_lost, quran_khatm
-
-def get_civilization_stage(eff, def_s, coh):
-    """Détermine le stade civilisationnel (Ibn Khaldoun Cycle)"""
-    avg = (eff + def_s + coh) / 3
-    if avg < 30: return "🌑 مرحلة السبات (Mawat)", 15, "#7f8c8d"
-    if avg < 50: return "🌱 مرحلة الميلاد (Milad)", 40, "#27ae60"
-    if avg < 75: return "🚀 مرحلة الصعود (Ourooj)", 70, "#f39c12"
-    if avg < 90: return "🏰 مرحلة الاستواء (Istiwâ)", 90, "#2980b9"
-    return "⚖️ مرحلة الرشد (Rochd)", 100, "#8e44ad"
-
-def get_resources(diag):
-    resources = {
-        "🛑 التشيؤ (Chosification)": ["📖 كتاب: مشكلة الثقافة (مالك بن نبي)", "💡 نصيحة: ارفع نقاشاتك من الأشياء إلى الأفكار"],
-        "🌪️ الهدر الزمني": ["📖 كتاب: قيمة الزمن عند العلماء", "💡 نصيحة: طبق قانون التراكم (ابنِ على عمل الأمس)"],
-        "🛑 ركود حضاري": ["📖 كتاب: العادات الذرية", "📱 أداة: تطبيق Forest"],
-        "⚠️ جهد مكشوف": ["📖 كتاب: العمل العميق", "📺 فيديو: Dopamine Detox"],
-        "🌟 فعالية سننية": ["📖 كتاب: شروط النهضة", "💡 نصيحة: ابدأ في توريث تجربتك"]
-    }
-    return resources.get(diag, ["📖 كتاب: رقائق القرآن", "💡 نصيحة: استمر في القياس"])
-
-def normalize_user_name(name):
-    """Nettoie le nom pour éviter les entrées bruitées (espaces, vide)."""
-    return " ".join(name.split())
-
-def validate_user_inputs(user_name, d_hours, p_ratio, projects, quality, orig, replies):
-    """Valide les données utilisateur et retourne des erreurs/warnings actionnables."""
-    errors, warnings = [], []
-
-    if not user_name:
-        errors.append("⚠️ الرجاء إدخال اسم مستخدم صالح قبل التحليل.")
-
-    if d_hours == 0 and p_ratio == 0 and projects == 0 and orig == 0 and replies == 0:
-        errors.append("⚠️ أدخل بيانات نشاطك الرقمي أولاً (كل القيم الحالية تساوي صفراً).")
-
-    if d_hours >= 10 and p_ratio >= 0.7:
-        warnings.append("ℹ️ ساعات التصفح مرتفعة جداً مقارنة بنسبة الإنتاج المعلنة. تأكد من دقة المعطيات.")
-
-    if projects == 0 and quality >= 4:
-        warnings.append("ℹ️ جودة عالية دون مشاريع منجزة: ربما يلزم تعديل أحد المؤشرين.")
-
-    return errors, warnings
-
 # --- 5. SIDEBAR ---
 daily_tasks = ["📅 سُنّة اليوم: اعتزل الجدال الرقمي.", "✍️ سُنّة اليوم: حوّل فكرة لمنشور.", "🧱 سُنّة اليوم: أكمل عملاً بدأت فيه بالأمس."]
 
@@ -155,9 +95,9 @@ if 'res' not in st.session_state: st.session_state['res'] = None
 
 with st.sidebar:
     st.image("https://cdn-icons-png.flaticon.com/512/2331/2331718.png", width=70)
-    user_name = st.text_input("اسم المستخدم", "مبادر")
+    user_name = st.text_input("اسم المستخدم", DEFAULT_USER_NAME)
     clean_user_name = normalize_user_name(user_name)
-    
+
     if st.button("🌓 تغيير المظهر"):
         st.session_state.dark_mode = not st.session_state.dark_mode
         st.rerun()
@@ -165,9 +105,9 @@ with st.sidebar:
     st.markdown("---")
     st.info(random.choice(daily_tasks))
     st.markdown("---")
-    
+
     st.markdown("### 🧠 المعايير السننية")
-    idea_focus = st.select_slider("💡 محور التركيز (بن نبي)", options=["عالم الأشياء", "عالم الأشخاص", "عالم الأفكار"], value="عالم الأشخاص")
+    idea_focus = st.select_slider("💡 محور التركيز (بن نبي)", options=FOCUS_OPTIONS, value="عالم الأشخاص")
     accumulation = st.slider("🧱 التراكمية (برغوث)", 0, 10, 5, help="هل يبني يومك على أمسك؟")
 
     with st.expander("⚙️ المعايير الرقمية", expanded=False):
@@ -180,8 +120,14 @@ with st.sidebar:
         emotion = st.slider("الاتزان", 0, 10, 5)
         align = st.slider("وضوح الغاية", 0, 10, 5)
         team = st.checkbox("عمل جماعي")
-    
+
     calc_btn = st.button("🚀 تحليل الوعي الحضاري")
+
+inputs = Inputs(
+    idea_focus=idea_focus, accumulation=int(accumulation), d_hours=float(d_hours), p_ratio=float(p_ratio),
+    projects=int(projects), quality=int(quality), orig=int(orig), replies=int(replies),
+    emotion=int(emotion), align=int(align), team=bool(team),
+)
 
 # --- 6. DASHBOARD PRINCIPAL ---
 st.title("🕌 منصة السُّنَن الرقمية | Ultimate Ed.")
@@ -189,7 +135,7 @@ st.title("🕌 منصة السُّنَن الرقمية | Ultimate Ed.")
 df_all, history_error = load_history_data()
 
 if calc_btn:
-    errors, warnings = validate_user_inputs(clean_user_name, d_hours, p_ratio, projects, quality, orig, replies)
+    errors, warnings = validate_inputs(clean_user_name, inputs)
     for msg in warnings:
         st.warning(msg)
 
@@ -199,43 +145,26 @@ if calc_btn:
     else:
         st.toast('جاري حساب معادلة الزمن...', icon='⏳')
         time.sleep(0.5)
-        
-        # CALCULS
-        focus_map = {"عالم الأشياء": 0.5, "عالم الأشخاص": 0.9, "عالم الأفكار": 1.4}
-        bennabi_factor = focus_map[idea_focus]
-        berghouth_factor = 0.8 + (accumulation / 25)
+        # On garde les réponses avec les scores : c'est ce qui sera sauvegardé.
+        st.session_state['res'] = {"inputs": inputs, "scores": compute_scores(inputs)}
 
-        raw_points = (p_ratio * 80) + (projects * 20)
-        eff = max(min(round(((raw_points * (quality / 5)) - (d_hours * 3) + 15) * berghouth_factor, 2), 100), 5)
-        
-        total_int = orig + replies + 0.1
-        def_s = max(min(round((((orig / total_int) * 60) + ((emotion / 10) * 40)) * bennabi_factor, 2), 100), 5)
-        
-        coh = min(round(((align * 10) * (1.2 if team else 1.0)) + (10 if idea_focus == "عالم الأفكار" and accumulation > 7 else 0), 2), 100)
-        
-        if idea_focus == "عالم الأشياء": diag = "🛑 التشيؤ (Chosification)"
-        elif accumulation < 3: diag = "🌪️ الهدر الزمني"
-        elif eff < 45: diag = "🛑 ركود حضاري"
-        elif def_s < 45: diag = "⚠️ جهد مكشوف"
-        else: diag = "🌟 فعالية سننية"
-        
-        st.session_state['res'] = (eff, def_s, coh, diag, d_hours, p_ratio)
+res = st.session_state['res']
+if isinstance(res, dict):
+    res_inputs, scores = res["inputs"], res["scores"]
+    eff, def_s, coh, diag = scores.eff, scores.def_s, scores.coh, scores.diag
 
-if st.session_state['res']:
-    eff, def_s, coh, diag, d_h, p_r = st.session_state['res']
-    
-    # 1. TIME AUDIT (NOUVEAU) - Équation du temps de Bennabi
-    lost_h, lost_books, lost_khatm = calculate_time_audit(d_h, p_r)
-    
+    # 1. TIME AUDIT - Équation du temps de Bennabi
+    lost_h, lost_books, lost_khatm = calculate_time_audit(res_inputs.d_hours, res_inputs.p_ratio)
+
     st.markdown("### ⏳ تدقيق الزمن (معادلة بن نبي)")
     c1, c2, c3 = st.columns(3)
     c1.metric("الساعات المهدرة شهرياً", f"{int(lost_h)}h", delta="- وقت ضائع", delta_color="inverse")
     c2.metric("كتب ضائعة", f"{lost_books} كتاب", delta="فرصة معرفية", delta_color="off")
     c3.metric("ختمات قرآن ضائعة", f"{lost_khatm} ختمة", delta="فرصة روحية", delta_color="off")
-    
+
     st.markdown("---")
 
-    # 2. CIVILIZATION CYCLE (NOUVEAU) - Cycle d'Ibn Khaldoun
+    # 2. CIVILIZATION CYCLE - Cycle d'Ibn Khaldoun
     stage_name, stage_val, stage_color = get_civilization_stage(eff, def_s, coh)
     st.markdown(f"### 🔄 موقعك في الدورة الحضارية: {stage_name}")
     st.markdown(f"""
@@ -245,7 +174,7 @@ if st.session_state['res']:
         <p style="font-size:0.9em; opacity:0.7;">الميلاد -> الصعود -> الاستواء -> الرشد</p>
     """, unsafe_allow_html=True)
 
-    # 3. KPIs Classiques
+    # 3. KPIs
     st.markdown("---")
     k1, k2, k3 = st.columns(3)
     with k1: st.plotly_chart(create_gauge(eff, "الفعالية"), width="stretch")
@@ -257,14 +186,14 @@ if st.session_state['res']:
     with col_c:
         my_res = get_resources(diag)
         st.markdown(f'<div class="challenge-box"><h3 style="color:#d35400;">🚀 خطة الإنقاذ ({diag})</h3>{"".join([f"<div class=task-item>💊 {r}</div>" for r in my_res])}</div>', unsafe_allow_html=True)
-        
+
     with col_r:
         fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=['الفعالية', 'المناعة', 'التماسك', 'الفعالية'], fill='toself', fillcolor='rgba(30, 86, 49, 0.2)', line=dict(color='#c9a44c', width=4)))
         fig.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(color=text_color))
         st.plotly_chart(fig, width="stretch")
-        
+
         if st.button("💾 حفظ في الأرشيف الحضاري"):
-            if not clean_user_name or clean_user_name == "مبادر":
+            if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
                 st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
             else:
                 sheet, err = get_google_sheet()
@@ -272,66 +201,58 @@ if st.session_state['res']:
                     st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
                 else:
                     try:
-                        sheet.append_row([clean_user_name, datetime.now().strftime("%Y-%m-%d"), str(eff), str(def_s), str(coh), diag])
+                        storage.append_measure(sheet, clean_user_name, res_inputs, scores)
                     except Exception as e:
                         st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                     else:
                         _fetch_history_rows.clear()  # rafraîchir l'historique
                         st.balloons(); st.success("تم التوثيق!")
 
-# --- 7. RANKING RELATIF & HISTORIQUE (CORRIGÉ) ---
+# --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---
 st.markdown("---")
 if history_error:
     st.error(f"⚠️ تعذّر تحميل السجل التاريخي من Google Sheets. ({history_error})")
 elif not df_all.empty:
     st.subheader("📊 موقعك مقارنة بالجيل الرقمي")
-    
-    # Filtrage sécurisé (supprime les espaces inutiles)
-    clean_user = clean_user_name
-    u_df = df_all[df_all['Name'] == clean_user].copy()
-    
-    # Calcul des moyennes globales
-    avg_cohort = df_all['Score_Eff'].mean()
-    
-    # 1. Comparaison (Ranking)
+
+    u_df = df_all[df_all['Name'] == clean_user_name].copy()
+    my_avg, avg_cohort = compare_to_cohort(df_all, clean_user_name)
+
     col_rank1, col_rank2 = st.columns(2)
     with col_rank1:
-        st.info(f"متوسط فعالية الجيل: {int(avg_cohort)}%")
-    
+        st.info(f"متوسط فعالية الجيل: {round(avg_cohort)}%")
+        st.caption("متوسط آخر 5 قياسات لكل مشارك")
+
     with col_rank2:
-        if not u_df.empty:
-            my_max = u_df['Score_Eff'].max()
-            diff = int(my_max - avg_cohort)
+        if my_avg is not None:
+            diff = round(my_avg - avg_cohort)
             if diff > 0:
-                st.success(f"أنت تتفوق على المتوسط بـ +{diff}% 🚀")
+                st.success(f"متوسطك الأخير ({round(my_avg)}%) يتفوق على متوسط الجيل بـ +{diff}% 🚀")
+            elif diff == 0:
+                st.info(f"متوسطك الأخير ({round(my_avg)}%) مساوٍ لمتوسط الجيل")
             else:
-                st.warning(f"تحتاج لزيادة الجهد لتلحق بالركب ({diff}%)")
+                st.warning(f"متوسطك الأخير ({round(my_avg)}%) أقل من متوسط الجيل ({diff}%)")
         else:
             st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
 
-    # 2. Graphique Historique (CORRIGÉ)
     if not u_df.empty:
-        # TRI OBLIGATOIRE par date pour éviter le chaos visuel
-        u_df = u_df.sort_values('Date')
-        
+        u_df = u_df.sort_values('Date', kind='stable')
         fig_h = go.Figure()
-        
-        # Ajout de la courbe avec 'lines+markers' pour voir même un seul point
+        # 'lines+markers' pour voir un point même s'il n'y a qu'une mesure
         fig_h.add_trace(go.Scatter(
-            x=u_df['Date'], 
+            x=u_df['Date'],
             y=u_df['Score_Eff'],
-            mode='lines+markers', # Correction critique : affiche les points même s'il n'y en a qu'un
+            mode='lines+markers',
             name='الفعالية',
             line=dict(color='#c9a44c', width=3),
-            marker=dict(size=8, color='#1e5631'), # Points verts sur ligne dorée
-            fill='tozeroy', 
+            marker=dict(size=8, color='#1e5631'),
+            fill='tozeroy',
             fillcolor='rgba(201, 164, 76, 0.1)'
         ))
-
         fig_h.update_layout(
             title="📈 مسار تطورك التاريخي",
-            paper_bgcolor='rgba(0,0,0,0)', 
-            plot_bgcolor='rgba(0,0,0,0)', 
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
             font=dict(color=text_color, family="Cairo"),
             yaxis=dict(range=[0, 100], title="نقطة الفعالية"),
             xaxis=dict(title="التاريخ"),
@@ -342,5 +263,3 @@ elif not df_all.empty:
         st.info("👋 لا توجد بيانات تاريخية لهذا الاسم بعد. اضغط على 'حفظ' لبدء الرسم البياني.")
 else:
     st.warning("⚠️ قاعدة البيانات فارغة حالياً.")
-
-
