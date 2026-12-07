@@ -2,5 +2,4 @@ streamlit>=1.50
 pandas
 
 plotly
-gspread
-oauth2client
+gspread>=6

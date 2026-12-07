@@ -2,7 +2,6 @@ import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
 import gspread
-from oauth2client.service_account import ServiceAccountCredentials
 from datetime import datetime
 import random
 import time
@@ -41,29 +40,47 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # --- 3. FONCTIONS UTILITAIRES ---
+SHEET_KEY = "1uXX-R40l8JQrPX8lcAxWbzxeeSs8Q5zaMF_DZ-R8TmE"
+HISTORY_COLUMNS = ['Name', 'Date', 'Score_Eff', 'Score_Def', 'Score_Coh', 'Diagnosis']
+
+@st.cache_resource(show_spinner=False)
+def _open_sheet():
+    """Ouvre la feuille une seule fois par session serveur (lève une exception en cas d'échec)."""
+    creds_info = dict(st.secrets["service_account"])
+    creds_info["private_key"] = creds_info["private_key"].replace("\\n", "\n")
+    client = gspread.service_account_from_dict(creds_info)
+    return client.open_by_key(SHEET_KEY).sheet1
+
 def get_google_sheet():
+    """Retourne (sheet, message_erreur). sheet vaut None si la connexion échoue."""
     try:
-        scope = ['https://spreadsheets.google.com/feeds', 'https://www.googleapis.com/auth/drive']
-        creds_info = dict(st.secrets["service_account"])
-        creds_info["private_key"] = creds_info["private_key"].replace("\\n", "\n")
-        creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_info, scope)
-        client = gspread.authorize(creds)
-        return client.open_by_key("1uXX-R40l8JQrPX8lcAxWbzxeeSs8Q5zaMF_DZ-R8TmE").sheet1
-    except: return None
+        return _open_sheet(), None
+    except Exception as e:
+        _open_sheet.clear()  # ne pas garder un échec en cache
+        return None, f"{type(e).__name__}: {e}"
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _fetch_history_rows():
+    sheet, err = get_google_sheet()
+    if err:
+        raise RuntimeError(err)
+    return sheet.get_all_values()
 
 def load_history_data():
-    sheet = get_google_sheet()
-    if sheet:
-        try:
-            data = sheet.get_all_values()
-            if len(data) > 1:
-                df = pd.DataFrame(data[1:], columns=['Name', 'Date', 'Score_Eff', 'Score_Def', 'Score_Coh', 'Diagnosis'])
-                for c in ['Score_Eff', 'Score_Def', 'Score_Coh']:
-                    df[c] = pd.to_numeric(df[c].str.replace(',', '.'), errors='coerce').fillna(0)
-                df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
-                return df
-        except: pass
-    return pd.DataFrame()
+    """Retourne (DataFrame, message_erreur)."""
+    try:
+        data = _fetch_history_rows()
+    except Exception as e:
+        return pd.DataFrame(), str(e)
+    if len(data) <= 1:
+        return pd.DataFrame(), None
+    rows = [(r + [''] * len(HISTORY_COLUMNS))[:len(HISTORY_COLUMNS)] for r in data[1:]]
+    df = pd.DataFrame(rows, columns=HISTORY_COLUMNS)
+    df['Name'] = df['Name'].map(normalize_user_name)
+    for c in ['Score_Eff', 'Score_Def', 'Score_Coh']:
+        df[c] = pd.to_numeric(df[c].str.replace(',', '.'), errors='coerce').fillna(0)
+    df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
+    return df, None
 
 # --- 4. LOGIQUE & INTELLIGENCE ---
 def create_gauge(value, title):
@@ -81,9 +98,11 @@ def create_gauge(value, title):
     fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'color': text_color, 'family': "Cairo"}, height=220, margin=dict(l=20, r=20, t=40, b=20))
     return fig
 
-def calculate_time_audit(daily_hours):
-    """Calcule le coût d'opportunité du temps perdu (Bennabi's Equation)"""
-    monthly_hours = daily_hours * 30
+def calculate_time_audit(daily_hours, productive_ratio=0.0):
+    """Calcule le coût d'opportunité du temps perdu (Bennabi's Equation).
+    Seule la part non productive des heures de navigation est comptée comme perdue."""
+    wasted_daily = daily_hours * (1 - productive_ratio)
+    monthly_hours = wasted_daily * 30
     books_lost = int(monthly_hours / 7) # Moyenne 7h pour un livre moyen
     quran_khatm = int(monthly_hours / 15) # Moyenne 15h pour une Khatma rapide
     return monthly_hours, books_lost, quran_khatm
@@ -167,7 +186,7 @@ with st.sidebar:
 # --- 6. DASHBOARD PRINCIPAL ---
 st.title("🕌 منصة السُّنَن الرقمية | Ultimate Ed.")
 
-df_all = load_history_data()
+df_all, history_error = load_history_data()
 
 if calc_btn:
     errors, warnings = validate_user_inputs(clean_user_name, d_hours, p_ratio, projects, quality, orig, replies)
@@ -200,13 +219,13 @@ if calc_btn:
         elif def_s < 45: diag = "⚠️ جهد مكشوف"
         else: diag = "🌟 فعالية سننية"
         
-        st.session_state['res'] = (eff, def_s, coh, diag, d_hours)
+        st.session_state['res'] = (eff, def_s, coh, diag, d_hours, p_ratio)
 
 if st.session_state['res']:
-    eff, def_s, coh, diag, d_h = st.session_state['res']
+    eff, def_s, coh, diag, d_h, p_r = st.session_state['res']
     
     # 1. TIME AUDIT (NOUVEAU) - Équation du temps de Bennabi
-    lost_h, lost_books, lost_khatm = calculate_time_audit(d_h)
+    lost_h, lost_books, lost_khatm = calculate_time_audit(d_h, p_r)
     
     st.markdown("### ⏳ تدقيق الزمن (معادلة بن نبي)")
     c1, c2, c3 = st.columns(3)
@@ -245,16 +264,26 @@ if st.session_state['res']:
         st.plotly_chart(fig, width="stretch")
         
         if st.button("💾 حفظ في الأرشيف الحضاري"):
-            sheet = get_google_sheet()
             if not clean_user_name or clean_user_name == "مبادر":
                 st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
-            elif sheet:
-                sheet.append_row([clean_user_name, datetime.now().strftime("%Y-%m-%d"), str(eff), str(def_s), str(coh), diag])
-                st.balloons(); st.success("تم التوثيق!")
+            else:
+                sheet, err = get_google_sheet()
+                if err:
+                    st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
+                else:
+                    try:
+                        sheet.append_row([clean_user_name, datetime.now().strftime("%Y-%m-%d"), str(eff), str(def_s), str(coh), diag])
+                    except Exception as e:
+                        st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
+                    else:
+                        _fetch_history_rows.clear()  # rafraîchir l'historique
+                        st.balloons(); st.success("تم التوثيق!")
 
 # --- 7. RANKING RELATIF & HISTORIQUE (CORRIGÉ) ---
 st.markdown("---")
-if not df_all.empty:
+if history_error:
+    st.error(f"⚠️ تعذّر تحميل السجل التاريخي من Google Sheets. ({history_error})")
+elif not df_all.empty:
     st.subheader("📊 موقعك مقارنة بالجيل الرقمي")
     
     # Filtrage sécurisé (supprime les espaces inutiles)
