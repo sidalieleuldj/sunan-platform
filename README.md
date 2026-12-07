@@ -40,6 +40,16 @@
 
 ---
 
+### 🧱 التراكمية (Accumulation) — مقيسة لا مُصرَّح بها
+منذ الإصدار 2 من المعادلات، لم تعد التراكمية تُدخَل يدوياً، بل تُحسب من انتظام حفظ القياسات:
+نصفها لعدد أيام الحفظ في آخر 7 أيام، ونصفها لعدد الأيام المتتالية (حتى 7). اليوم الأول = 1.4/10، وأسبوع كامل = 10/10.
+
+*L'accumulation est mesurée à partir de la régularité des sauvegardes (jours actifs sur 7 jours + série de jours consécutifs), et non plus déclarée avec un curseur.*
+
+Chaque score affiche aussi le détail de son calcul (« 🔍 لماذا هذه النتيجة؟ »).
+
+---
+
 ## 🚀 دليل الاستخدام
 
 1.  **الإدخال (المحاسبة):** قم بضبط المؤشرات في القائمة الجانبية بناءً على أدائك اليومي/الأسبوعي.
