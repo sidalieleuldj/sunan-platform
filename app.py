@@ -15,34 +15,26 @@ from sunan.scoring import (
 # --- 1. CONFIGURATION INITIALE ---
 st.set_page_config(page_title="منصة السُّنَن الرقمية - Ultimate", page_icon="🕌", layout="wide")
 
-if 'dark_mode' not in st.session_state:
-    st.session_state.dark_mode = False
-
-# --- 2. THEME & CSS ---
-bg_color = "#121212" if st.session_state.dark_mode else "#f8f9fa"
-text_color = "#ffffff" if st.session_state.dark_mode else "#000000"
-# Couleurs des 3 indicateurs dans l'historique (palette validée daltonisme, une variante par mode)
-SERIES_COLORS = ["#338ced", "#e76624", "#00a888"] if st.session_state.dark_mode else ["#257de0", "#f47230", "#00b894"]
-card_bg = "#1e1e1e" if st.session_state.dark_mode else "#ffffff"
-slider_track = "linear-gradient(90deg, #ffd700 0%, #4caf50 100%)" if st.session_state.dark_mode else "linear-gradient(90deg, #c9a44c 0%, #1e5631 100%)"
+# --- 2. THÈME & CSS ---
+# Le thème (clair / sombre) est géré par Streamlit : voir .streamlit/config.toml.
+# Changer de thème dans le menu ⋮ ne relance pas ce script : aucune couleur ne doit donc
+# dépendre du thème ici. Les textes des graphiques prennent la couleur du thème actif
+# (thème Plotly de Streamlit), et les couleurs ci-dessous sont lisibles sur les deux fonds.
+SERIES_COLORS = ["#257de0", "#f47230", "#00b894"]  # palette validée daltonisme, clair et sombre
+GAUGE_BAR = "#2e8b57"
 
 st.markdown(f"""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
-    
-    html, body, [class*="css"] {{ font-family: 'Cairo', sans-serif; text-align: right; background-color: {bg_color}; color: {text_color}; }}
-    .stApp {{ direction: ltr; background-color: {bg_color}; }}
-    .stMarkdown, p, h1, h2, h3, h4, label, .stAlert {{ text-align: right !important; direction: rtl !important; color: {text_color} !important; }}
-    
-    /* Elements UI */
-    div[data-baseweb="slider"] > div:first-child > div:first-child {{ background: {slider_track} !important; border-radius: 10px; }}
-    div[role="slider"] {{ background-color: #1e5631 !important; border: 2px solid #c9a44c !important; }}
-    .ai-analysis-card {{ background: {card_bg}; border-right: 8px solid #c9a44c; border-radius: 15px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); margin-top: 10px; }}
-    .challenge-box {{ background-color: {"#262626" if st.session_state.dark_mode else "#fcf3cf"}; border-radius: 15px; padding: 20px; border: 1px solid #c9a44c; margin-top: 20px; margin-bottom: 20px; }}
-    .metric-card {{ background-color: {card_bg}; border: 1px solid #333; padding: 15px; border-radius: 10px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }}
-    
+
+    html, body, [class*="css"] {{ font-family: 'Cairo', sans-serif; text-align: right; }}
+    .stMarkdown, p, h1, h2, h3, h4, label, .stAlert {{ text-align: right !important; direction: rtl !important; }}
+
+    /* Fond doré translucide : lisible en clair comme en sombre, le texte garde la couleur du thème */
+    .challenge-box {{ background-color: rgba(201, 164, 76, 0.16); border-radius: 15px; padding: 20px; border: 1px solid #c9a44c; margin-top: 20px; margin-bottom: 20px; }}
+
     /* Cycle de vie */
-    .cycle-bar {{ width: 100%; height: 20px; background-color: #ddd; border-radius: 10px; margin-top: 10px; overflow: hidden; }}
+    .cycle-bar {{ width: 100%; height: 20px; background-color: rgba(128, 128, 128, 0.25); border-radius: 10px; margin-top: 10px; overflow: hidden; }}
     .cycle-fill {{ height: 100%; text-align: center; color: white; font-size: 12px; line-height: 20px; transition: width 1s ease-in-out; }}
 </style>
 """, unsafe_allow_html=True)
@@ -81,14 +73,13 @@ def create_gauge(value, title):
         mode = "gauge+number", value = value,
         domain = {'x': [0, 1], 'y': [0, 1]},
         title = {'text': title, 'font': {'size': 20, 'color': "#c9a44c", 'family': "Cairo"}},
-        number = {'font': {'color': text_color}},
         gauge = {
-            'axis': {'range': [None, 100], 'tickwidth': 1, 'tickcolor': text_color},
-            'bar': {'color': "#1e5631"},
+            'axis': {'range': [None, 100], 'tickwidth': 1},
+            'bar': {'color': GAUGE_BAR},
             'bgcolor': "rgba(0,0,0,0)", 'borderwidth': 2, 'bordercolor': "#c9a44c",
             'steps': [{'range': [0, 45], 'color': 'rgba(255, 69, 0, 0.2)'}, {'range': [45, 75], 'color': 'rgba(255, 215, 0, 0.2)'}, {'range': [75, 100], 'color': 'rgba(30, 86, 49, 0.2)'}],
         }))
-    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'color': text_color, 'family': "Cairo"}, height=220, margin=dict(l=20, r=20, t=40, b=20))
+    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'family': "Cairo"}, height=220, margin=dict(l=20, r=20, t=40, b=20))
     return fig
 
 def show_explanation(parts):
@@ -123,9 +114,7 @@ with st.sidebar:
     clean_user_name = normalize_user_name(user_name)
     user_history = df_all[df_all['Name'] == clean_user_name] if not df_all.empty else df_all
 
-    if st.button("🌓 تغيير المظهر"):
-        st.session_state.dark_mode = not st.session_state.dark_mode
-        st.rerun()
+    st.caption("🌓 لتغيير المظهر: القائمة ⋮ أعلى الصفحة ← Light (فاتح) أو Dark (داكن)")
 
     st.markdown("---")
     st.info(random.choice(daily_tasks))
@@ -223,11 +212,11 @@ if isinstance(res, dict):
     col_c, col_r = st.columns([1.2, 1])
     with col_c:
         my_res = get_resources(diag)
-        st.markdown(f'<div class="challenge-box"><h3 style="color:#d35400;">🚀 خطة الإنقاذ ({diag})</h3>{"".join([f"<div class=task-item>💊 {r}</div>" for r in my_res])}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="challenge-box"><h3>🚀 خطة الإنقاذ ({diag})</h3>{"".join([f"<div class=task-item>💊 {r}</div>" for r in my_res])}</div>', unsafe_allow_html=True)
 
     with col_r:
         fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=['الفعالية', 'المناعة', 'التماسك', 'الفعالية'], fill='toself', fillcolor='rgba(30, 86, 49, 0.2)', line=dict(color='#c9a44c', width=4)))
-        fig.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(color=text_color))
+        fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"))
         st.plotly_chart(fig, width="stretch")
 
         if st.button("💾 حفظ في الأرشيف الحضاري"):
@@ -295,14 +284,14 @@ elif not df_all.empty:
         for y, label in spread_labels(last, min_gap=7):
             fig_h.add_annotation(
                 x=trend.index[-1], y=y, text=label, showarrow=False,
-                xanchor='left', xshift=10, font=dict(color=text_color, family="Cairo"),
+                xanchor='left', xshift=10, font=dict(family="Cairo"),
             )
 
         fig_h.update_layout(
             title="📈 مسار تطورك التاريخي (النقاط: قيمة اليوم · الخطوط: متوسط 7 أيام)",
             paper_bgcolor='rgba(0,0,0,0)',
             plot_bgcolor='rgba(0,0,0,0)',
-            font=dict(color=text_color, family="Cairo"),
+            font=dict(family="Cairo"),
             yaxis=dict(range=[0, 100], title="النقاط", gridcolor='rgba(128,128,128,0.2)'),
             xaxis=dict(title="التاريخ", showgrid=False),
             hovermode="x unified",
