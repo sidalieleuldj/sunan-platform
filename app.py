@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, privacy, report, storage
+from sunan import auth, history, privacy, report, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
 )
@@ -65,17 +65,21 @@ def get_google_sheet():
         _open_sheet.clear()  # ne pas garder un échec en cache
         return None, f"{type(e).__name__}: {e}"
 
-@st.cache_data(ttl=300, show_spinner=False)
-def _fetch_history_rows():
+@st.cache_resource(show_spinner=False)
+def _history_cache():
+    """Historique partagé par toutes les sessions (voir sunan/history.py)."""
+    return history.HistoryCache()
+
+def _read_sheet_rows():
     sheet, err = get_google_sheet()
     if err:
         raise RuntimeError(err)
     return sheet.get_all_values()
 
 def load_history_data():
-    """Retourne (DataFrame, message_erreur)."""
+    """Retourne (DataFrame partagé, message_erreur). Ne pas modifier le DataFrame sur place."""
     try:
-        return storage.parse_history(_fetch_history_rows()), None
+        return _history_cache().frame(_read_sheet_rows), None
     except Exception as e:
         # Connexion ouverte mais devenue invalide (ex. clé supprimée) : on la rouvrira à la prochaine visite
         _open_sheet.clear()
@@ -128,7 +132,7 @@ if privacy.is_privacy_request(st.query_params):
 def delete_account_panel(account):
     """Suppression, par un compte connecté, de toutes ses mesures (irréversible)."""
     try:
-        count = len(storage.account_row_numbers(_fetch_history_rows(), account.id))
+        count = len(storage.account_row_numbers(_history_cache().rows(_read_sheet_rows), account.id))
     except Exception:
         st.caption("⚠️ تعذّر تحميل السجل: الحذف غير متاح الآن، حاول لاحقاً.")
         return
@@ -146,10 +150,10 @@ def delete_account_panel(account):
         try:
             n = storage.delete_account(sheet, account.id)
         except Exception as e:
-            _fetch_history_rows.clear()
+            _history_cache().invalidate()  # suppression peut-être partielle : relire la feuille
             st.error(f"فشل الحذف: {type(e).__name__}: {e}")
             return
-        _fetch_history_rows.clear()
+        _history_cache().invalidate()
         # Oublier ce qui était affiché pour ce compte : nom, groupe, dernière analyse
         for key in (f"user_name_{account.id}", f"group_code_{account.id}", "confirm_delete"):
             st.session_state.pop(key, None)
@@ -356,12 +360,15 @@ if isinstance(res, dict):
                 if err:
                     st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
                 else:
+                    cache = _history_cache()
+                    written_since = cache.now()
                     try:
-                        storage.append_measure(sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id)
+                        row = storage.append_measure(sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id)
                     except Exception as e:
+                        cache.invalidate()  # écriture peut-être faite : relire la feuille
                         st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                     else:
-                        _fetch_history_rows.clear()  # rafraîchir l'historique
+                        cache.add_row(row, written_since)  # sans relire toute la feuille
                         st.balloons(); st.success("تم التوثيق!")
 
 # --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---

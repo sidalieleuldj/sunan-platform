@@ -98,6 +98,7 @@ La colonne `Group` est ajoutée en fin de feuille ; les anciennes lignes restent
 app.py              ← l'interface Streamlit uniquement
 sunan/scoring.py    ← le calcul des indicateurs (fonctions pures)
 sunan/storage.py    ← la lecture et l'écriture dans Google Sheets
+sunan/history.py    ← le cache de l'historique, partagé par toutes les sessions
 sunan/groups.py     ← les groupes
 sunan/auth.py       ← la connexion Google (optionnelle)
 sunan/report.py     ← le rapport PDF
@@ -115,6 +116,10 @@ python -m pytest -q
 ```
 
 Les tests s'exécutent aussi automatiquement sur GitHub à chaque pull request (onglet **Actions**).
+
+**Lecture de la feuille :** l'historique est gardé en mémoire et partagé par tous les visiteurs. La feuille est relue
+au plus toutes les 5 minutes (et après une suppression de compte) ; une sauvegarde ajoute sa ligne au cache sans tout
+relire. Une modification faite directement dans la feuille apparaît donc dans l'application en 5 minutes au plus.
 
 **Format de la feuille Google :** les 6 premières colonnes (`Name, Date, Score_Eff, Score_Def, Score_Coh, Diagnosis`) restent inchangées. Les colonnes suivantes enregistrent l'heure, la version des formules (`Formula_Version`) et toutes les réponses. L'en-tête est complété automatiquement lors de la première sauvegarde.
 
