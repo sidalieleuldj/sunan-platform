@@ -98,3 +98,49 @@ def test_invalidate_and_errors_are_not_cached():
     cache.invalidate()
     cache.frame(read)
     assert read.calls["n"] == 2
+
+
+def test_concurrent_saves_keep_the_sheet_order():
+    """Scénario de la revue : A écrit avant B mais sa réponse arrive après celle de B."""
+    import threading
+
+    sheet = [storage.ALL_COLUMNS, _row("x")]
+    read = _reader(sheet)
+    cache = HistoryCache()
+    cache.frame(read)
+    a_written, b_started = threading.Event(), threading.Event()
+
+    def write_a():
+        sheet.append(_row("a"))
+        a_written.set()
+        b_started.wait(0.5)       # réponse de A retardée pendant que B essaie d'écrire
+        return _row("a")
+
+    def write_b():
+        b_started.set()
+        sheet.append(_row("b"))
+        return _row("b")
+
+    ta = threading.Thread(target=cache.write, args=(write_a,))
+    ta.start()
+    a_written.wait(1)
+    tb = threading.Thread(target=cache.write, args=(write_b,))
+    tb.start()
+    ta.join(5); tb.join(5)
+    assert [r[0] for r in sheet[1:]] == ["x", "a", "b"]
+    assert list(cache.frame(read)["Name"]) == ["x", "a", "b"]
+
+
+def test_failed_write_drops_the_cache():
+    read = _reader([storage.ALL_COLUMNS, _row("a")])
+    cache = HistoryCache()
+    cache.frame(read)
+
+    def boom():
+        raise RuntimeError("quota")
+    try:
+        cache.write(boom)
+    except RuntimeError:
+        pass
+    cache.frame(read)
+    assert read.calls["n"] == 2

@@ -360,15 +360,13 @@ if isinstance(res, dict):
                 if err:
                     st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
                 else:
-                    cache = _history_cache()
-                    written_since = cache.now()
                     try:
-                        row = storage.append_measure(sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id)
+                        # Écrit puis ajoute la ligne au cache partagé, sans relire toute la feuille
+                        _history_cache().write(lambda: storage.append_measure(
+                            sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id))
                     except Exception as e:
-                        cache.invalidate()  # écriture peut-être faite : relire la feuille
                         st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                     else:
-                        cache.add_row(row, written_since)  # sans relire toute la feuille
                         st.balloons(); st.success("تم التوثيق!")
 
 # --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---
