@@ -123,6 +123,18 @@ Il repose sur la régularité déjà affichée dans le tableau des membres : rie
 
 المظهر الفاتح والداكن معرّفان في `.streamlit/config.toml` (خط Cairo، زوايا مستديرة، أزرار على شكل حبة)، وبقية التنسيق (الشريط الترحيبي، البطاقات، التبويبات) في CSS أعلى `app.py`، بألوان شفافة تصلح للمظهرين.
 
+### 🌐 اللغة / Language
+
+- La barre latérale propose **العربية / English** (en haut). Le choix est gardé dans l'adresse : un lien
+  `…/?lang=en` ouvre directement l'interface anglaise, de gauche à droite.
+- Ce qui est traduit : toute l'interface (textes, graphiques, diagnostics, sunnas, badges, mois) et le rappel `.ics`.
+- Ce qui reste en arabe : les données enregistrées dans la feuille, le rapport PDF et les en-têtes du CSV,
+  pour que l'historique reste le même quelle que soit la langue choisie.
+- Code : `sunan/i18n.py`. `T("…", "…")` écrit un texte de l'interface dans les deux langues, là où il est
+  affiché ; `tr(…)` traduit les textes du domaine définis en arabe ailleurs (dictionnaire `EN`). Le test
+  `test_english_interface_has_no_arabic_left` vérifie qu'aucun texte arabe ne reste affiché en anglais
+  (hors noms des personnes).
+
 ---
 
 ## 🛠️ التقنيات المستخدمة

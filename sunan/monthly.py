@@ -7,6 +7,7 @@ import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .i18n import tr
 from .scoring import INDICATORS
 
 MONTH_NAMES = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
@@ -25,7 +26,7 @@ class MonthStats:
 
     @property
     def label(self):
-        return f"{MONTH_NAMES[self.month - 1]} {self.year}"
+        return f"{tr(MONTH_NAMES[self.month - 1])} {self.year}"
 
     @property
     def rate(self):

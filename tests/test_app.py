@@ -1,4 +1,5 @@
 """Tests de bout en bout de l'interface avec streamlit.testing (Google Sheets simulé)."""
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -606,3 +607,59 @@ def test_monthly_review_in_path_tab(fake_sheet):
     assert any("أكبر تقدّم هذا الشهر: الفعالية" in s.value for s in at.main.success)
     at.sidebar.text_input[0].set_value("جديد").run()
     assert not any("حصيلة" in m.value for m in at.main.markdown)
+
+
+_ARABIC = re.compile(r"[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]+")
+
+
+def _shown_texts(node):
+    """Tous les textes affichés : le proto de chaque élément de l'arbre (graphiques compris)."""
+    proto = getattr(node, "proto", None)
+    # Les graphiques Plotly arrivent en JSON, l'arabe y est échappé (\\u0627…) : on le décode
+    texts = [re.sub(r"\\\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), str(proto))] if proto is not None else []
+    for child in getattr(node, "children", {}).values():
+        texts += _shown_texts(child)
+    return texts
+
+
+def test_english_interface_has_no_arabic_left(fake_sheet):
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows += [_group_row(n, today, "nour", "70") for n in ("علي", "عمر", "زيد")]
+
+    at = _app()
+    at.query_params["lang"] = "en"
+    at.run()
+    assert not at.exception
+    assert at.sidebar.radio[0].value == "en"
+    # Nom par défaut anglais : refusé comme « مبادر »
+    assert at.sidebar.text_input[0].value == "Newcomer"
+    _click(at, "Analyse")
+    _click(at, "Save")
+    assert any("real user name" in e.value for e in at.error)
+
+    at.sidebar.text_input[0].set_value("Sidi").run()
+    [t for t in at.sidebar.text_input if "Group" in t.label][0].set_value("nour").run()
+    _click(at, "Analyse")
+    _click(at, "Save")
+    assert not at.exception and not at.error
+    saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
+    assert saved["Name"] == "Sidi"
+    # Les données restent en arabe : diagnostic enregistré tel quel
+    assert _ARABIC.search(saved["Diagnosis"])
+    at.run()
+    assert any(m.label == "Members" and m.value == "4" for m in at.main.metric)
+
+    allowed = {"العربية", "علي", "عمر", "زيد"}
+    leftovers = {w for text in _shown_texts(at._tree) for w in _ARABIC.findall(text)} - allowed
+    assert not leftovers, sorted(leftovers)
+
+
+def test_language_switch_back_to_arabic(fake_sheet):
+    at = _app()
+    at.query_params["lang"] = "en"
+    at.run()
+    at.sidebar.radio[0].set_value("ar").run()
+    assert not at.exception
+    assert any("تحليل" in b.label for b in at.sidebar.button)
+    assert "lang" not in at.query_params

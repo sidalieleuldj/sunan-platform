@@ -53,3 +53,10 @@ def test_ics_event_near_midnight_ends_next_day():
 
 def test_escape():
     assert reminder._escape("a,b;c\\d\ne") == "a\\,b\;c\\\\d\\ne"
+
+
+def test_calendar_in_english():
+    text = reminder.ics_calendar(time(7, 0), start=date(2026, 3, 1), lang="en").decode()
+    assert "SUMMARY:🕌 Today's check-in — Sunan Platform" in text
+    assert "Time for today's check-in" in text
+    assert not any("؀" <= ch <= "ۿ" for ch in text)
