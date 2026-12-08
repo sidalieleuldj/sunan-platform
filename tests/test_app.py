@@ -529,12 +529,14 @@ def test_group_leader_sees_participation_dashboard_others_see_the_leader(fake_sh
     goals = [d.value for d in at.main.dataframe if "الأسبوع" in d.value.columns]
     assert goals and len(goals[0]) == 4 and not any("Score" in c for c in goals[0].columns)
     assert not any("مشرف المجموعة:" in c.value for c in at.main.caption)
+    assert [b for b in at.get("download_button") if "تقرير المجموعة" in b.proto.label]
 
     at2 = _auth_app(monkeypatch, "omar@example.com").run()
     assert not at2.exception
     assert not any("لوحة مشرف المجموعة" in e.label for e in at2.main.expander)
     assert any("👑 مشرف المجموعة: علي" in c.value for c in at2.main.caption)
     assert not any("مريم: منذ" in m.value for m in at2.main.markdown)
+    assert not [b for b in at2.get("download_button") if "تقرير المجموعة" in b.proto.label]
 
 
 def test_history_csv_download_button(fake_sheet):

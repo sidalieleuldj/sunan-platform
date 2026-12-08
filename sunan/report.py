@@ -4,7 +4,7 @@ Le texte arabe est mis en forme par HarfBuzz (fpdf2 + uharfbuzz) avec la police 
 incluse dans sunan/fonts (licence SIL OFL). Les nombres sont écrits dans des cellules à part
 pour ne pas dépendre de l'algorithme bidi.
 """
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -143,6 +143,69 @@ class _Report:
             lx -= tw + 12
         pdf.ln(9)
 
+    def table(self, headers, rows, widths):
+        """Tableau de droite à gauche : la première colonne est la plus à droite.
+
+        Une cellule contenant de l'arabe est écrite de droite à gauche, les autres (nombres, dates) de gauche à droite.
+        """
+        pdf = self.pdf
+        scale = self.width / sum(widths)
+        widths = [w * scale for w in widths]
+
+        def line(cells, bold=False, fill=False):
+            if pdf.will_page_break(8):
+                pdf.add_page()
+            y = pdf.get_y()
+            x = pdf.w - pdf.r_margin
+            self.font(11, bold=bold, color=GREEN if bold else TEXT)
+            pdf.set_fill_color(0xee, 0xf3, 0xef)
+            for text, w in zip(cells, widths):
+                x -= w
+                pdf.set_xy(x, y)
+                text = str(text)
+                if any("\u0600" <= ch <= "\u06ff" for ch in text):
+                    pdf.cell(w, 8, text, align="C", border="B", fill=fill)
+                else:
+                    self.ltr_cell(w, 8, text, align="C", border="B", fill=fill)
+            pdf.set_xy(pdf.l_margin, y + 8)
+
+        pdf.set_draw_color(0xdb, 0xe4, 0xdc)
+        pdf.set_line_width(0.2)
+        line(headers, bold=True, fill=True)
+        for row in rows:
+            line(row)
+        pdf.ln(2)
+
+    def bars(self, series, height=42):
+        """Histogramme d'une série date -> entier (dates de gauche à droite, comme dans l'app)."""
+        pdf = self.pdf
+        if pdf.get_y() > pdf.h - height - 30:
+            pdf.add_page()
+        x0, y0 = pdf.l_margin + 8, pdf.get_y() + 2
+        w, h = self.width - 8, height
+        top = max(1, int(series.max()) if len(series) else 1)
+        pdf.set_draw_color(200, 200, 200)
+        pdf.set_line_width(0.2)
+        self.font(8, color=GREY)
+        for v in sorted({0, top // 2, top}):
+            y = y0 + h - h * v / top
+            pdf.line(x0, y, x0 + w, y)
+            pdf.set_xy(pdf.l_margin, y - 2)
+            self.ltr_cell(7, 4, str(v), align="R")
+        n = len(series)
+        slot = w / max(n, 1)
+        pdf.set_fill_color(*SERIES_COLORS[0])
+        for k, v in enumerate(series.values):
+            if v:
+                bh = h * float(v) / top
+                pdf.rect(x0 + k * slot + slot * 0.15, y0 + h - bh, slot * 0.7, bh, style="F")
+        self.font(8, color=GREY)
+        days = list(series.index)
+        for k in sorted({0, n // 3, 2 * n // 3, n - 1} if n else set()):
+            pdf.set_xy(x0 + k * slot + slot / 2 - 10, y0 + h + 1)
+            self.ltr_cell(20, 4, days[k].strftime("%d/%m"), align="C")
+        pdf.set_y(y0 + h + 8)
+
 
 def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None, badges=None):
     """Construit le rapport PDF et retourne ses octets.
@@ -231,4 +294,70 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
     generated = generated or day
     r.font(9, color=GREY)
     r.row("تاريخ الإنشاء · نسخة المعادلة", f"{generated.isoformat()} · v{FORMULA_VERSION}")
+    return bytes(pdf.output())
+
+
+def build_group_report(code, day, summary, days_by_member, leader=None, generated=None):
+    """Rapport PDF d'un groupe pour son responsable : participation et régularité, jamais de scores individuels.
+
+    - `summary` : groups.GroupSummary du groupe ; `days_by_member` : groups.member_days(...) ;
+    - `leader` : nom affiché du responsable (facultatif).
+    """
+    from .groups import daily_participation, members_to_encourage, weekly_goal_history
+
+    day = day or date.today()
+    r = _Report()
+    pdf = r.pdf
+    pdf.set_title("تقرير المجموعة — منصة السنن الرقمية")
+
+    r.font(20, bold=True, color=GREEN)
+    pdf.cell(r.width, 11, "منصة السُّنَن الرقمية — تقرير المجموعة", align="R", new_x="LMARGIN", new_y="NEXT")
+    r.row("رمز المجموعة", code, bold_value=True, value_width=120, arabic_value=any("\u0600" <= c <= "\u06ff" for c in code))
+    if leader:
+        r.row("المشرف", leader, value_width=120, arabic_value=True)
+    r.row("التاريخ", day.isoformat(), value_width=120)
+
+    n = len(summary.members)
+    r.heading("ملخص")
+    r.row("الأعضاء", f"{n}", bold_value=True)
+    r.row("حاضرون اليوم", f"{summary.active_today} / {n}")
+    r.row("تراكمية المجموعة", f"{summary.accumulation:g} / 10", bold_value=True)
+    r.row("تحديات السُّنّة في آخر 7 أيام", f"{summary.challenges_7}")
+    ch = summary.challenge
+    if ch:
+        r.row(f"هدف الأسبوع ({ch.goal_per_member} أيام لكل عضو)",
+              f"{ch.done} / {ch.target} · {round(100 * min(ch.progress, 1))}%", bold_value=True)
+    if summary.averages:
+        for col, label in INDICATORS:
+            r.row(f"متوسط {label}", f"{summary.averages[col]:.0f} / 100")
+
+    r.heading("المشاركة اليومية (آخر 28 يوماً)")
+    r.paragraph("عدد الأعضاء الذين حفظوا قياسهم كل يوم.", size=10, color=GREY)
+    r.bars(daily_participation(days_by_member, day, days=28))
+
+    r.heading("هدف المجموعة في الأسابيع الأربعة الأخيرة")
+    rows = [[f"{(end - timedelta(days=6)).strftime('%d/%m')} – {end.strftime('%d/%m')}",
+             f"{round(100 * min(g.progress, 1))}%", f"{g.members_done}/{g.members}",
+             "تحقق" if g.complete else "—"]
+            for end, g in weekly_goal_history(days_by_member, day, weeks=4)]
+    r.table(["الأسبوع", "التقدّم", "بلغوا الهدف", "النتيجة"], rows[::-1], [34, 20, 22, 20])
+
+    r.heading("انتظام الأعضاء")
+    member_rows = [[m["الاسم"], "نعم" if m["اليوم"] == "✅" else "—", m["أيام الأسبوع"], m["أيام متتالية"],
+                    m["تحديات الأسبوع"]] for _, m in summary.members.iterrows()]
+    r.table(["الاسم", "حفظ اليوم", "أيام الأسبوع", "أيام متتالية", "تحديات الأسبوع"], member_rows, [36, 18, 20, 20, 22])
+
+    absent = members_to_encourage(days_by_member, day, min_days=3)
+    r.heading("أعضاء يحتاجون تشجيعاً")
+    if absent:
+        for name, since in absent:
+            r.row(name, f"{since}", value_width=30)
+        r.paragraph("(عدد الأيام منذ آخر قياس محفوظ)", size=10, color=GREY)
+    else:
+        r.paragraph("كل الأعضاء حفظوا قياسهم خلال الأيام الثلاثة الأخيرة.")
+
+    pdf.ln(4)
+    r.paragraph("لا يتضمن هذا التقرير درجات أي عضو: المجموعة للتشجيع لا للمنافسة.", size=10, color=GREY)
+    r.font(9, color=GREY)
+    r.row("تاريخ الإنشاء · نسخة المعادلة", f"{(generated or day).isoformat()} · v{FORMULA_VERSION}")
     return bytes(pdf.output())
