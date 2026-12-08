@@ -1,3 +1,4 @@
+import html
 import time
 from datetime import date, timedelta
 
@@ -30,20 +31,74 @@ GAUGE_BAR = "#2e8b57"
 
 st.markdown(f"""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
-
-    html, body, [class*="css"] {{ font-family: 'Cairo', sans-serif; text-align: right; }}
+    html, body, [class*="css"] {{ text-align: right; }}
     .stMarkdown, p, h1, h2, h3, h4, label, .stAlert, ul, ol, li {{ text-align: right !important; direction: rtl !important; }}
+    .block-container {{ padding-top: 3.6rem; max-width: 1180px; }}
 
-    /* Fond doré translucide : lisible en clair comme en sombre, le texte garde la couleur du thème */
-    .challenge-box {{ background-color: rgba(201, 164, 76, 0.16); border-radius: 15px; padding: 20px; border: 1px solid #c9a44c; margin-top: 20px; margin-bottom: 20px; }}
+    /* Cartes : fonds et ombres translucides, lisibles sur les thèmes clair et sombre */
+    [data-testid="stMetric"] {{ background: rgba(128,128,128,0.07); border: 1px solid rgba(128,128,128,0.16);
+        border-radius: 18px; padding: 14px 18px; }}
+    [class*="st-key-card"] {{ background: rgba(128,128,128,0.045); box-shadow: 0 6px 24px rgba(0,0,0,0.05); }}
+    [class*="st-key-card"] h3, [class*="st-key-card"] h4 {{ margin-top: 0; padding-top: 0; }}
+    h3 {{ font-weight: 800 !important; }}
+
+    /* En-tête */
+    .hero {{ position: relative; overflow: hidden; border-radius: 26px; padding: 30px 34px 26px; margin-bottom: 1.4rem;
+        background: radial-gradient(circle at 12% 20%, rgba(212,173,85,0.45) 0, transparent 38%),
+                    linear-gradient(135deg, #0f4c32 0%, #1f7a4d 55%, #2c9a6a 100%);
+        box-shadow: 0 14px 36px rgba(15,76,50,0.28); }}
+    .hero::after {{ content: ""; position: absolute; left: -60px; bottom: -80px; width: 260px; height: 260px;
+        border-radius: 50%; border: 36px solid rgba(255,255,255,0.07); }}
+    .hero h1 {{ color: #fff !important; margin: 0; padding: 0; font-weight: 800; font-size: 2.15rem; line-height: 1.35; }}
+    .hero p.sub {{ color: rgba(255,255,255,0.86) !important; margin: 4px 0 16px; font-size: 1.05rem; }}
+    .chips {{ display: flex; flex-wrap: wrap; gap: 8px; direction: rtl; position: relative; z-index: 1; }}
+    .chip {{ background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.28); color: #fff;
+        border-radius: 999px; padding: 4px 14px; font-size: 0.92rem; font-weight: 600; }}
+
+    @media (max-width: 640px) {{
+        .hero {{ padding: 22px 20px 18px; border-radius: 20px; }}
+        .hero h1 {{ font-size: 1.5rem; }}
+        .hero p.sub {{ font-size: 0.95rem; }}
+        .chip {{ font-size: 0.82rem; padding: 3px 10px; }}
+    }}
+
+    /* Barre latérale */
+    .brand {{ display: flex; align-items: center; gap: 12px; direction: rtl; margin: -8px 0 8px; }}
+    .brand .logo {{ width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 26px;
+        background: linear-gradient(135deg, #1f7a4d, #2c9a6a); box-shadow: 0 6px 16px rgba(31,122,77,0.3); }}
+    .brand b {{ display: block; font-size: 1.15rem; font-weight: 800; }}
+    .brand small {{ opacity: 0.65; }}
+    [data-testid="stSidebar"] h3 {{ font-size: 1.05rem !important; padding-bottom: 0.2rem; }}
+    .sunna-card {{ border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; line-height: 1.8;
+        background: linear-gradient(135deg, rgba(212,173,85,0.24), rgba(212,173,85,0.07));
+        border: 1px solid rgba(212,173,85,0.55); }}
+
+    /* Onglets en pilules */
+    .stTabs {{ direction: rtl; }}
+    .stTabs [data-testid="stPlotlyChart"], .stTabs [data-testid="stDataFrame"] {{ direction: ltr; }}
+    .stTabs [data-baseweb="tab-list"] {{ gap: 8px; margin-bottom: 0.6rem; }}
+    .stTabs [data-baseweb="tab"] p {{ font-weight: 700; font-size: 1rem; }}
+    .stTabs [data-baseweb="tab"] {{ border-radius: 999px !important; padding: 6px 18px; background: rgba(128,128,128,0.09); height: auto; }}
+    .stTabs [aria-selected="true"] {{ background: rgba(31,122,77,0.18); }}
+    .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display: none; }}
+
+    /* Accueil avant la première analyse */
+    .step {{ font-size: 2rem; line-height: 1; margin-bottom: 6px; }}
+
+    /* Plan d'action (couleur dorée translucide) */
+    .challenge-box {{ background: linear-gradient(135deg, rgba(212,173,85,0.22), rgba(212,173,85,0.06));
+        border-radius: 20px; padding: 20px 22px; border: 1px solid rgba(212,173,85,0.6); margin: 8px 0 16px; }}
+    .challenge-box h3 {{ margin-top: 0; }}
+    .task-item {{ background: rgba(128,128,128,0.08); border-radius: 12px; padding: 8px 12px; margin-top: 8px; }}
 
     /* Résumé anglais de la page de confidentialité : de gauche à droite */
     .st-key-privacy_en .stMarkdown, .st-key-privacy_en p, .st-key-privacy_en h2, .st-key-privacy_en ul, .st-key-privacy_en li {{ direction: ltr !important; text-align: left !important; }}
 
     /* Cycle de vie */
-    .cycle-bar {{ width: 100%; height: 20px; background-color: rgba(128, 128, 128, 0.25); border-radius: 10px; margin-top: 10px; overflow: hidden; }}
-    .cycle-fill {{ height: 100%; text-align: center; color: white; font-size: 12px; line-height: 20px; transition: width 1s ease-in-out; }}
+    .cycle-bar {{ width: 100%; height: 16px; background-color: rgba(128, 128, 128, 0.18); border-radius: 999px; margin-top: 10px; overflow: hidden; direction: rtl; }}
+    .cycle-fill {{ height: 100%; border-radius: 999px; transition: width 1s ease-in-out; }}
+    .cycle-steps {{ display: flex; justify-content: space-between; direction: rtl; font-size: 0.85rem; opacity: 0.75; margin-top: 6px; }}
+    .cycle-steps .on {{ opacity: 1; font-weight: 800; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -98,7 +153,7 @@ def create_gauge(value, title):
             'bgcolor': "rgba(0,0,0,0)", 'borderwidth': 2, 'bordercolor': "#c9a44c",
             'steps': [{'range': [0, 45], 'color': 'rgba(255, 69, 0, 0.2)'}, {'range': [45, 75], 'color': 'rgba(255, 215, 0, 0.2)'}, {'range': [75, 100], 'color': 'rgba(30, 86, 49, 0.2)'}],
         }))
-    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'family': "Cairo"}, height=220, margin=dict(l=20, r=20, t=40, b=20))
+    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'family': "Cairo"}, height=220, margin=dict(l=30, r=30, t=40, b=20))
     return fig
 
 def show_explanation(parts):
@@ -206,6 +261,34 @@ def show_leader_dashboard(code):
         st.caption("🌟 كل الأعضاء حفظوا قياسهم خلال الأيام الثلاثة الأخيرة.")
     st.caption("لا تظهر هنا درجات أحد: لوحة المشرف لمتابعة المشاركة والتشجيع فقط.")
 
+def show_hero(name, streak, n_badges, day):
+    """Bandeau d'accueil : titre, salutation et repères du jour (série, badges, date)."""
+    chips = [f"📅 \u2066{day.isoformat()}\u2069"]
+    if streak:
+        chips.insert(0, f"🔥 {streak} يوم متتالٍ")
+    chips.insert(0, f"🏅 \u2066{n_badges}/{len(badges.ALL_BADGES)}\u2069 شارات")
+    hello = f"أهلاً {html.escape(name)}، " if name and name != DEFAULT_USER_NAME else ""
+    st.markdown(
+        f'<div class="hero"><h1>🕌 منصة السُّنَن الرقمية</h1>'
+        f'<p class="sub">{hello}قِس فعاليتك ومناعتك وتماسكك، وابنِ على عمل الأمس.</p>'
+        f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+def show_welcome():
+    """Avant la première analyse : les trois étapes, en cartes."""
+    st.markdown("### 👋 ابدأ في ثلاث خطوات")
+    steps = [
+        ("✍️", "عرّف بنفسك", "اكتب اسمك في الشريط الجانبي، ورمز مجموعتك إن أردت المتابعة مع زملائك."),
+        ("🎚️", "اضبط معاييرك", "حدّد محور تركيزك وأجب عن المعايير الرقمية بصدق: لا يراها غيرك."),
+        ("🚀", "حلّل ثم احفظ", "اضغط « تحليل الوعي الحضاري »، ثم احفظ قياسك كل يوم لترتفع تراكميتك وتنال الشارات."),
+    ]
+    for col, (icon, title, text) in zip(st.columns(3), steps):
+        with col, st.container(border=True, key=f"card_step_{icon}"):
+            st.markdown(f'<div class="step">{icon}</div>', unsafe_allow_html=True)
+            st.markdown(f"**{title}**")
+            st.caption(text)
+
 df_all, history_error = load_history_data()
 
 # --- 5. SIDEBAR ---
@@ -215,7 +298,7 @@ sunna = daily_sunna_for(today)
 if 'res' not in st.session_state: st.session_state['res'] = None
 
 with st.sidebar:
-    st.image("https://cdn-icons-png.flaticon.com/512/2331/2331718.png", width=70)
+    st.markdown('<div class="brand"><div class="logo">🕌</div><div><b>منصة السُّنَن</b><small>قِس فعاليتك الحضارية يوماً بيوم</small></div></div>', unsafe_allow_html=True)
     # Connexion Google (optionnelle) : active seulement si la section [auth] des secrets est remplie
     auth_on = auth.auth_configured(st.secrets)
     account = auth.current_account() if auth_on else None
@@ -264,7 +347,7 @@ with st.sidebar:
     st.markdown("---")
     # Sunna du jour : la même pour tous aujourd'hui ; la case se remet à zéro chaque jour (clé datée)
     st.markdown("### 📅 سُنّة اليوم")
-    st.info(sunna.text)
+    st.markdown(f'<div class="sunna-card">{html.escape(sunna.text)}</div>', unsafe_allow_html=True)
     daily_done = st.checkbox("✅ أنجزتُ سُنّة اليوم", key=f"daily_done_{today.isoformat()}",
                              help=f"عند إنجازها تُضاف {DAILY_SUNNA_BONUS} نقاط إلى مؤشر {INDICATOR_NAMES[sunna.indicator]}.")
     st.caption(f"🏅 {weekly_challenges(user_history, today, daily_done)}/7 تحديات أنجزتها هذا الأسبوع"
@@ -305,7 +388,7 @@ with st.sidebar:
         align = st.slider("وضوح الغاية", 0, 10, 5)
         team = st.checkbox("عمل جماعي")
 
-    calc_btn = st.button("🚀 تحليل الوعي الحضاري")
+    calc_btn = st.button("🚀 تحليل الوعي الحضاري", type="primary", width="stretch")
     st.caption(f"[🔒 الخصوصية والشروط]({privacy.page_url(st.secrets)})")
 
 inputs = Inputs(
@@ -316,254 +399,257 @@ inputs = Inputs(
 )
 
 # --- 6. DASHBOARD PRINCIPAL ---
-st.title("🕌 منصة السُّنَن الرقمية | Ultimate Ed.")
+show_hero(clean_user_name, acc.streak, len(badge_state.earned), today)
+tab_today, tab_path, tab_group = st.tabs(["🧭 تحليل اليوم", "📈 مساري", "👥 مجموعتي"])
 
-if calc_btn:
-    errors, warnings = validate_inputs(clean_user_name, inputs)
-    for msg in warnings:
-        st.warning(msg)
+with tab_today:
+    if calc_btn:
+        errors, warnings = validate_inputs(clean_user_name, inputs)
+        for msg in warnings:
+            st.warning(msg)
 
-    if errors:
-        for msg in errors:
-            st.error(msg)
-    else:
-        st.toast('جاري حساب معادلة الزمن...', icon='⏳')
-        time.sleep(0.5)
-        # On garde les réponses avec les scores : c'est ce qui sera sauvegardé.
-        # La date de l'analyse est gardée : la sunna du jour et l'accumulation n'y valent que ce jour-là.
-        st.session_state['res'] = {"inputs": inputs, "scores": compute_scores(inputs), "date": today}
+        if errors:
+            for msg in errors:
+                st.error(msg)
+        else:
+            st.toast('جاري حساب معادلة الزمن...', icon='⏳')
+            time.sleep(0.5)
+            # On garde les réponses avec les scores : c'est ce qui sera sauvegardé.
+            # La date de l'analyse est gardée : la sunna du jour et l'accumulation n'y valent que ce jour-là.
+            st.session_state['res'] = {"inputs": inputs, "scores": compute_scores(inputs), "date": today}
 
-res = st.session_state['res']
-if isinstance(res, dict):
-    res_inputs, scores = res["inputs"], res["scores"]
-    eff, def_s, coh, diag = scores.eff, scores.def_s, scores.coh, scores.diag
+    res = st.session_state['res']
+    if isinstance(res, dict):
+        res_inputs, scores = res["inputs"], res["scores"]
+        eff, def_s, coh, diag = scores.eff, scores.def_s, scores.coh, scores.diag
 
-    # 1. TIME AUDIT - Équation du temps de Bennabi
-    lost_h, lost_books, lost_khatm = calculate_time_audit(res_inputs.d_hours, res_inputs.p_ratio)
+        # 1. TIME AUDIT - Équation du temps de Bennabi
+        lost_h, lost_books, lost_khatm = calculate_time_audit(res_inputs.d_hours, res_inputs.p_ratio)
 
-    st.markdown("### ⏳ تدقيق الزمن (معادلة بن نبي)")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("الساعات المهدرة شهرياً", f"{int(lost_h)}h", delta="- وقت ضائع", delta_color="inverse")
-    c2.metric("كتب ضائعة", f"{lost_books} كتاب", delta="فرصة معرفية", delta_color="off")
-    c3.metric("ختمات قرآن ضائعة", f"{lost_khatm} ختمة", delta="فرصة روحية", delta_color="off")
+        # 2. CIVILIZATION CYCLE - Cycle d'Ibn Khaldoun
+        stage_name, stage_val, stage_color = get_civilization_stage(eff, def_s, coh)
+        with st.container(border=True, key="card_cycle"):
+            st.markdown(f"### 🔄 موقعك في الدورة الحضارية: {stage_name}")
+            steps = "".join(f'<span class="{"on" if stage_val >= at else ""}">{name}</span>'
+                            for name, at in (("السبات", 15), ("الميلاد", 40), ("الصعود", 70), ("الاستواء", 90), ("الرشد", 100)))
+            st.markdown(f"""
+                <div class="cycle-bar"><div class="cycle-fill" style="width: {stage_val}%;
+                    background: linear-gradient(270deg, {stage_color}aa, {stage_color});"></div></div>
+                <div class="cycle-steps">{steps}</div>
+            """, unsafe_allow_html=True)
 
-    st.markdown("---")
+        # 3. KPIs
+        k1, k2, k3 = st.columns(3)
+        explanation = explain_scores(res_inputs)
+        for box, value, title, key in ((k1, eff, "الفعالية", "eff"), (k2, def_s, "المناعة", "def_s"), (k3, coh, "التماسك", "coh")):
+            with box, st.container(border=True, key=f"card_{key}"):
+                st.plotly_chart(create_gauge(value, title), width="stretch")
+                show_explanation(explanation[key])
 
-    # 2. CIVILIZATION CYCLE - Cycle d'Ibn Khaldoun
-    stage_name, stage_val, stage_color = get_civilization_stage(eff, def_s, coh)
-    st.markdown(f"### 🔄 موقعك في الدورة الحضارية: {stage_name}")
-    st.markdown(f"""
-        <div class="cycle-bar">
-            <div class="cycle-fill" style="width: {stage_val}%; background-color: {stage_color};">{stage_val}%</div>
-        </div>
-        <p style="font-size:0.9em; opacity:0.7;">الميلاد -> الصعود -> الاستواء -> الرشد</p>
-    """, unsafe_allow_html=True)
+        # 1. TIME AUDIT - Équation du temps de Bennabi
+        with st.container(border=True, key="card_time"):
+            st.markdown("### ⏳ تدقيق الزمن (معادلة بن نبي)")
+            c1, c2, c3 = st.columns(3)
+            c1.metric("الساعات المهدرة شهرياً", f"{int(lost_h)}h", delta="- وقت ضائع", delta_color="inverse")
+            c2.metric("كتب ضائعة", f"{lost_books} كتاب", delta="فرصة معرفية", delta_color="off")
+            c3.metric("ختمات قرآن ضائعة", f"{lost_khatm} ختمة", delta="فرصة روحية", delta_color="off")
 
-    # 3. KPIs
-    st.markdown("---")
-    k1, k2, k3 = st.columns(3)
-    explanation = explain_scores(res_inputs)
-    with k1:
-        st.plotly_chart(create_gauge(eff, "الفعالية"), width="stretch")
-        show_explanation(explanation["eff"])
-    with k2:
-        st.plotly_chart(create_gauge(def_s, "المناعة"), width="stretch")
-        show_explanation(explanation["def_s"])
-    with k3:
-        st.plotly_chart(create_gauge(coh, "التماسك"), width="stretch")
-        show_explanation(explanation["coh"])
+        # 4. Rapport & Comparatif
+        col_c, col_r = st.columns([1.2, 1])
+        with col_c:
+            my_res = get_resources(diag)
+            st.markdown(f'<div class="challenge-box"><h3>🚀 خطة الإنقاذ ({diag})</h3>{"".join([f"<div class=task-item>💊 {r}</div>" for r in my_res])}</div>', unsafe_allow_html=True)
 
-    # 4. Rapport & Comparatif
-    col_c, col_r = st.columns([1.2, 1])
-    with col_c:
-        my_res = get_resources(diag)
-        st.markdown(f'<div class="challenge-box"><h3>🚀 خطة الإنقاذ ({diag})</h3>{"".join([f"<div class=task-item>💊 {r}</div>" for r in my_res])}</div>', unsafe_allow_html=True)
+        with col_r:
+            fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=['الفعالية', 'المناعة', 'التماسك', 'الفعالية'], fill='toself', fillcolor='rgba(30, 86, 49, 0.2)', line=dict(color='#c9a44c', width=4)))
+            fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"),
+                              height=300, margin=dict(l=50, r=50, t=30, b=30))
+            st.plotly_chart(fig, width="stretch")
 
-    with col_r:
-        fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=['الفعالية', 'المناعة', 'التماسك', 'الفعالية'], fill='toself', fillcolor='rgba(30, 86, 49, 0.2)', line=dict(color='#c9a44c', width=4)))
-        fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"))
-        st.plotly_chart(fig, width="stretch")
+            # Rapport PDF généré seulement au clic (fonction passée à `data`) : rien n'est calculé sinon
+            report_history = user_history
 
-        # Rapport PDF généré seulement au clic (fonction passée à `data`) : rien n'est calculé sinon
-        report_history = user_history
+            def make_report():
+                return report.build_report(
+                    clean_user_name, res.get("date", today), res_inputs, scores, acc,
+                    weekly_challenges(report_history, res.get("date", today), res_inputs.daily_done),
+                    daily_trend(report_history),
+                    badges=badges.badge_status(list(report_history['Date']) if not report_history.empty else [],
+                                               res.get("date", today)),
+                )
 
-        def make_report():
-            return report.build_report(
-                clean_user_name, res.get("date", today), res_inputs, scores, acc,
-                weekly_challenges(report_history, res.get("date", today), res_inputs.daily_done),
-                daily_trend(report_history),
-                badges=badges.badge_status(list(report_history['Date']) if not report_history.empty else [],
-                                           res.get("date", today)),
+            st.download_button(
+                "📄 تحميل التقرير (PDF)", data=make_report, on_click="ignore", width="stretch",
+                file_name=f"sunan-{res.get('date', today).isoformat()}.pdf", mime="application/pdf",
+                help="نتائج هذا التحليل، تفسيرها، انتظامك وشاراتك، ومسارك خلال آخر 30 يوماً.",
             )
 
-        st.download_button(
-            "📄 تحميل التقرير (PDF)", data=make_report, on_click="ignore",
-            file_name=f"sunan-{res.get('date', today).isoformat()}.pdf", mime="application/pdf",
-            help="نتائج هذا التحليل، تفسيرها، انتظامك وشاراتك، ومسارك خلال آخر 30 يوماً.",
-        )
-
-        if st.button("💾 حفظ في الأرشيف الحضاري"):
-            if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
-                st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
-            elif history_error:
-                # Sans l'historique, on ne peut vérifier ni la propriété du nom ni l'accumulation : on refuse
-                st.error("⚠️ تعذّر تحميل السجل للتحقق من الاسم، لم يتم الحفظ. حاول لاحقاً.")
-            elif name_locked:
-                st.error("🔒 هذا الاسم محمي بحساب Google آخر: لم يتم الحفظ.")
-            elif res.get("date") != today:
-                st.error("⏳ هذا التحليل من يوم سابق: أعد التحليل قبل الحفظ (سُنّة اليوم والتراكمية تغيّرتا).")
-            else:
-                sheet, err = get_google_sheet()
-                if err:
-                    st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
+            if st.button("💾 حفظ في الأرشيف الحضاري", type="primary", width="stretch"):
+                if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
+                    st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
+                elif history_error:
+                    # Sans l'historique, on ne peut vérifier ni la propriété du nom ni l'accumulation : on refuse
+                    st.error("⚠️ تعذّر تحميل السجل للتحقق من الاسم، لم يتم الحفظ. حاول لاحقاً.")
+                elif name_locked:
+                    st.error("🔒 هذا الاسم محمي بحساب Google آخر: لم يتم الحفظ.")
+                elif res.get("date") != today:
+                    st.error("⏳ هذا التحليل من يوم سابق: أعد التحليل قبل الحفظ (سُنّة اليوم والتراكمية تغيّرتا).")
                 else:
-                    try:
-                        # Écrit puis ajoute la ligne au cache partagé, sans relire toute la feuille
-                        _history_cache().write(lambda: storage.append_measure(
-                            sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id))
-                    except Exception as e:
-                        st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
+                    sheet, err = get_google_sheet()
+                    if err:
+                        st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
                     else:
-                        st.balloons(); st.success("تم التوثيق!")
-                        for b in badges_to_win:
-                            st.success(f"🏅 شارة جديدة: {b.label} ({b.threshold} {'يوماً متتالياً' if b.family == 'streak' else 'يوماً'})")
+                        try:
+                            # Écrit puis ajoute la ligne au cache partagé, sans relire toute la feuille
+                            _history_cache().write(lambda: storage.append_measure(
+                                sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id))
+                        except Exception as e:
+                            st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
+                        else:
+                            st.balloons(); st.success("تم التوثيق!")
+                            for b in badges_to_win:
+                                st.success(f"🏅 شارة جديدة: {b.label} ({b.threshold} {'يوماً متتالياً' if b.family == 'streak' else 'يوماً'})")
+    else:
+        show_welcome()
 
 # --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---
-st.markdown("---")
-if history_error:
-    st.error(f"⚠️ تعذّر تحميل السجل التاريخي من Google Sheets. ({history_error})")
-elif not df_all.empty:
-    st.subheader("📊 موقعك مقارنة بالجيل الرقمي")
+with tab_path:
+    if history_error:
+        st.error(f"⚠️ تعذّر تحميل السجل التاريخي من Google Sheets. ({history_error})")
+    elif not df_all.empty:
+        st.subheader("📊 موقعك مقارنة بالجيل الرقمي")
 
-    u_df = user_history.copy()   # vide si le nom est protégé par un autre compte
-    my_avg, avg_cohort = compare_to_cohort(df_all, clean_user_name)
-    if name_locked:
-        my_avg = None
+        u_df = user_history.copy()   # vide si le nom est protégé par un autre compte
+        my_avg, avg_cohort = compare_to_cohort(df_all, clean_user_name)
+        if name_locked:
+            my_avg = None
 
-    col_rank1, col_rank2 = st.columns(2)
-    with col_rank1:
-        st.info(f"متوسط فعالية الجيل: {round(avg_cohort)}%")
-        st.caption("متوسط آخر 5 قياسات لكل مشارك")
+        col_rank1, col_rank2 = st.columns(2)
+        with col_rank1:
+            st.info(f"متوسط فعالية الجيل: {round(avg_cohort)}%")
+            st.caption("متوسط آخر 5 قياسات لكل مشارك")
 
-    with col_rank2:
-        if my_avg is not None:
-            diff = round(my_avg - avg_cohort)
-            if diff > 0:
-                st.success(f"متوسطك الأخير ({round(my_avg)}%) يتفوق على متوسط الجيل بـ +{diff}% 🚀")
-            elif diff == 0:
-                st.info(f"متوسطك الأخير ({round(my_avg)}%) مساوٍ لمتوسط الجيل")
-            else:
-                st.warning(f"متوسطك الأخير ({round(my_avg)}%) أقل من متوسط الجيل ({diff}%)")
-        elif not name_locked:
-            st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
+        with col_rank2:
+            if my_avg is not None:
+                diff = round(my_avg - avg_cohort)
+                if diff > 0:
+                    st.success(f"متوسطك الأخير ({round(my_avg)}%) يتفوق على متوسط الجيل بـ +{diff}% 🚀")
+                elif diff == 0:
+                    st.info(f"متوسطك الأخير ({round(my_avg)}%) مساوٍ لمتوسط الجيل")
+                else:
+                    st.warning(f"متوسطك الأخير ({round(my_avg)}%) أقل من متوسط الجيل ({diff}%)")
+            elif not name_locked:
+                st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
 
-    # Les mesures sans date valide sont ignorées : si aucune ne reste, pas de graphique.
-    trend = daily_trend(u_df)
-    if not trend.empty:
-        fig_h = go.Figure()
-        for (col, label), color in zip(INDICATORS, SERIES_COLORS):
-            # Valeur de chaque jour : points discrets
-            fig_h.add_trace(go.Scatter(
-                x=trend.index, y=trend[col], mode='markers', name=label, legendgroup=label,
-                showlegend=False, marker=dict(size=8, color=color, opacity=0.35),
-                hovertemplate=f"{label} (اليوم): %{{y:.1f}}<extra></extra>",
-            ))
-            # Tendance sur 7 jours : ligne pleine
-            fig_h.add_trace(go.Scatter(
-                x=trend.index, y=trend[f"{col}_trend"], mode='lines+markers', name=label, legendgroup=label,
-                line=dict(color=color, width=2), marker=dict(size=8, color=color),
-                hovertemplate=f"{label} (متوسط 7 أيام): %{{y:.1f}}<extra></extra>",
-            ))
-        # Étiquettes directes en bout de ligne, écartées pour ne pas se chevaucher
-        last = [(trend[f"{col}_trend"].iloc[-1], label) for col, label in INDICATORS]
-        for y, label in spread_labels(last, min_gap=7):
-            fig_h.add_annotation(
-                x=trend.index[-1], y=y, text=label, showarrow=False,
-                xanchor='left', xshift=10, font=dict(family="Cairo"),
+        # Les mesures sans date valide sont ignorées : si aucune ne reste, pas de graphique.
+        trend = daily_trend(u_df)
+        if not trend.empty:
+            fig_h = go.Figure()
+            for (col, label), color in zip(INDICATORS, SERIES_COLORS):
+                # Valeur de chaque jour : points discrets
+                fig_h.add_trace(go.Scatter(
+                    x=trend.index, y=trend[col], mode='markers', name=label, legendgroup=label,
+                    showlegend=False, marker=dict(size=8, color=color, opacity=0.35),
+                    hovertemplate=f"{label} (اليوم): %{{y:.1f}}<extra></extra>",
+                ))
+                # Tendance sur 7 jours : ligne pleine
+                fig_h.add_trace(go.Scatter(
+                    x=trend.index, y=trend[f"{col}_trend"], mode='lines+markers', name=label, legendgroup=label,
+                    line=dict(color=color, width=2), marker=dict(size=8, color=color),
+                    hovertemplate=f"{label} (متوسط 7 أيام): %{{y:.1f}}<extra></extra>",
+                ))
+            # Étiquettes directes en bout de ligne, écartées pour ne pas se chevaucher
+            last = [(trend[f"{col}_trend"].iloc[-1], label) for col, label in INDICATORS]
+            for y, label in spread_labels(last, min_gap=7):
+                fig_h.add_annotation(
+                    x=trend.index[-1], y=y, text=label, showarrow=False,
+                    xanchor='left', xshift=10, font=dict(family="Cairo"),
+                )
+
+            fig_h.update_layout(
+                title="📈 مسار تطورك التاريخي (النقاط: قيمة اليوم · الخطوط: متوسط 7 أيام)",
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(0,0,0,0)',
+                font=dict(family="Cairo"),
+                yaxis=dict(range=[0, 100], title="النقاط", gridcolor='rgba(128,128,128,0.2)'),
+                xaxis=dict(title="التاريخ", showgrid=False),
+                hovermode="x unified",
+                legend=dict(orientation='h', y=-0.2),
+                margin=dict(r=80),
             )
-
-        fig_h.update_layout(
-            title="📈 مسار تطورك التاريخي (النقاط: قيمة اليوم · الخطوط: متوسط 7 أيام)",
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            font=dict(family="Cairo"),
-            yaxis=dict(range=[0, 100], title="النقاط", gridcolor='rgba(128,128,128,0.2)'),
-            xaxis=dict(title="التاريخ", showgrid=False),
-            hovermode="x unified",
-            legend=dict(orientation='h', y=-0.2),
-            margin=dict(r=80),
-        )
-        st.plotly_chart(fig_h, width="stretch")
-        with st.expander("📋 جدول القيم"):
-            table = trend[[c for c, _ in INDICATORS]].round(1)
-            table.columns = [label for _, label in INDICATORS]
-            table.index = table.index.strftime("%Y-%m-%d")
-            st.dataframe(table, width="stretch")
-        # Export de toutes les mesures de ce nom (les mêmes données que le graphique, sans l'empreinte du compte)
-        st.download_button(
-            "⬇️ تحميل سجلي (CSV)", data=lambda: storage.history_csv(u_df), on_click="ignore",
-            file_name=f"sunan-history-{today.isoformat()}.csv", mime="text/csv",
-            help="كل قياساتك المحفوظة بهذا الاسم مع إجاباتك، في ملف يفتحه Excel أو Google Sheets.",
-        )
-    elif name_locked:
-        st.info("🔒 سجل هذا الاسم محمي بحساب Google.")
+            st.plotly_chart(fig_h, width="stretch")
+            with st.expander("📋 جدول القيم"):
+                table = trend[[c for c, _ in INDICATORS]].round(1)
+                table.columns = [label for _, label in INDICATORS]
+                table.index = table.index.strftime("%Y-%m-%d")
+                st.dataframe(table, width="stretch")
+            # Export de toutes les mesures de ce nom (les mêmes données que le graphique, sans l'empreinte du compte)
+            st.download_button(
+                "⬇️ تحميل سجلي (CSV)", data=lambda: storage.history_csv(u_df), on_click="ignore",
+                file_name=f"sunan-history-{today.isoformat()}.csv", mime="text/csv",
+                help="كل قياساتك المحفوظة بهذا الاسم مع إجاباتك، في ملف يفتحه Excel أو Google Sheets.",
+            )
+        elif name_locked:
+            st.info("🔒 سجل هذا الاسم محمي بحساب Google.")
+        else:
+            st.info("👋 لا توجد بيانات تاريخية لهذا الاسم بعد. اضغط على 'حفظ' لبدء الرسم البياني.")
     else:
-        st.info("👋 لا توجد بيانات تاريخية لهذا الاسم بعد. اضغط على 'حفظ' لبدء الرسم البياني.")
-else:
-    st.warning("⚠️ قاعدة البيانات فارغة حالياً.")
+        st.warning("⚠️ قاعدة البيانات فارغة حالياً.")
 
 # --- 8. GROUPE ---
-if not history_error:
-    st.markdown("---")
-    st.subheader("👥 مجموعتك")
-    summary = group_summary(df_all, group_code, today)
-    if not group_code:
-        st.caption("اكتب رمز مجموعة في الشريط الجانبي (الرمز نفسه لكل الأعضاء) لتتابعوا انتظامكم وتحديات السُّنّة معاً.")
-    elif summary is None:
-        st.info(f"المجموعة « {group_code} » جديدة: ستُنشأ عند حفظ قياسك، ثم شارك رمزها مع زملائك.")
+with tab_group:
+    if history_error:
+        st.caption("⚠️ المجموعة غير متاحة: تعذّر تحميل السجل.")
     else:
-        if my_group != group_code:
-            st.info(f"ستنضمّ إلى « {group_code} » عند حفظ قياسك القادم.")
-        n = len(summary.members)
-        g1, g2, g3, g4 = st.columns(4)
-        g1.metric("الأعضاء", n)
-        g2.metric("حاضرون اليوم", f"\u2066{summary.active_today}/{n}\u2069")
-        g3.metric("🧱 تراكمية المجموعة", f"\u2066{summary.accumulation:g} / 10\u2069")
-        g4.metric("🏅 تحديات الأسبوع", summary.challenges_7)
-
-        ch = summary.challenge
-        st.markdown(f"**🎯 هدف المجموعة هذا الأسبوع:** أن يحفظ كل عضو قياسه {ch.goal_per_member} أيام من آخر 7 أيام")
-        st.progress(min(ch.progress, 1.0),
-                    text=f"\u2066{ch.done}/{ch.target}\u2069 يوماً · بلغه \u2066{ch.members_done}/{ch.members}\u2069 من الأعضاء")
-        if ch.complete:
-            st.success("🎉 بلغت المجموعة هدف الأسبوع: بارك الله في ثباتكم!")
+        st.subheader("👥 مجموعتك")
+        summary = group_summary(df_all, group_code, today)
+        if not group_code:
+            st.caption("اكتب رمز مجموعة في الشريط الجانبي (الرمز نفسه لكل الأعضاء) لتتابعوا انتظامكم وتحديات السُّنّة معاً.")
+        elif summary is None:
+            st.info(f"المجموعة « {group_code} » جديدة: ستُنشأ عند حفظ قياسك، ثم شارك رمزها مع زملائك.")
         else:
-            st.caption(f"يُحتسب لكل عضو {ch.goal_per_member} أيام على الأكثر: يتحقق الهدف حين يثبت الجميع، لا بجهد عضو واحد.")
+            if my_group != group_code:
+                st.info(f"ستنضمّ إلى « {group_code} » عند حفظ قياسك القادم.")
+            n = len(summary.members)
+            g1, g2, g3, g4 = st.columns(4)
+            g1.metric("الأعضاء", n)
+            g2.metric("حاضرون اليوم", f"\u2066{summary.active_today}/{n}\u2069")
+            g3.metric("🧱 تراكمية المجموعة", f"\u2066{summary.accumulation:g} / 10\u2069")
+            g4.metric("🏅 تحديات الأسبوع", summary.challenges_7)
 
-        if summary.averages:
-            st.markdown("**متوسط المجموعة** (آخر 5 قياسات لكل عضو، مقارنة بالجيل الرقمي)")
-            cols = st.columns(len(INDICATORS))
-            for col_box, (col, label) in zip(cols, INDICATORS):
-                _, cohort = compare_to_cohort(df_all, None, column=col)
-                avg = summary.averages[col]
-                diff = round(avg - cohort)
-                # Écart à la moyenne du jeu, en nombre : Streamlit choisit la flèche d'après son signe ; rien si nul
-                col_box.metric(label, f"{round(avg)}%", delta=diff or None)
-        else:
-            st.caption(f"تظهر متوسطات الدرجات عند انضمام {MIN_MEMBERS_FOR_AVERAGES} أعضاء على الأقل، "
-                       "حتى لا تُكشف درجة أحد.")
-
-        st.dataframe(summary.members, hide_index=True, width="stretch")
-        st.caption("يُعرض انتظام كل عضو فقط، لا درجاته: المجموعة للتشجيع لا للمنافسة.")
-
-        # Responsable : premier compte Google connecté ayant enregistré avec ce code (voir auth.group_leader)
-        if auth_on and my_group == group_code:
-            leader = auth.group_leader(df_all, group_code)
-            if account and leader == account.id:
-                with st.expander("👑 لوحة مشرف المجموعة", expanded=False):
-                    show_leader_dashboard(group_code)
-            elif leader:
-                st.caption(f"👑 مشرف المجموعة: {auth.account_name(df_all, leader)} "
-                           "(يرى مشاركة الأعضاء يوماً بيوم، لا درجاتهم).")
+            ch = summary.challenge
+            st.markdown(f"**🎯 هدف المجموعة هذا الأسبوع:** أن يحفظ كل عضو قياسه {ch.goal_per_member} أيام من آخر 7 أيام")
+            st.progress(min(ch.progress, 1.0),
+                        text=f"\u2066{ch.done}/{ch.target}\u2069 يوماً · بلغه \u2066{ch.members_done}/{ch.members}\u2069 من الأعضاء")
+            if ch.complete:
+                st.success("🎉 بلغت المجموعة هدف الأسبوع: بارك الله في ثباتكم!")
             else:
-                st.caption("👑 أول عضو يحفظ قياسه بهذا الرمز وهو متصل بحساب Google يصبح مشرف المجموعة.")
+                st.caption(f"يُحتسب لكل عضو {ch.goal_per_member} أيام على الأكثر: يتحقق الهدف حين يثبت الجميع، لا بجهد عضو واحد.")
+
+            if summary.averages:
+                st.markdown("**متوسط المجموعة** (آخر 5 قياسات لكل عضو، مقارنة بالجيل الرقمي)")
+                cols = st.columns(len(INDICATORS))
+                for col_box, (col, label) in zip(cols, INDICATORS):
+                    _, cohort = compare_to_cohort(df_all, None, column=col)
+                    avg = summary.averages[col]
+                    diff = round(avg - cohort)
+                    # Écart à la moyenne du jeu, en nombre : Streamlit choisit la flèche d'après son signe ; rien si nul
+                    col_box.metric(label, f"{round(avg)}%", delta=diff or None)
+            else:
+                st.caption(f"تظهر متوسطات الدرجات عند انضمام {MIN_MEMBERS_FOR_AVERAGES} أعضاء على الأقل، "
+                           "حتى لا تُكشف درجة أحد.")
+
+            st.dataframe(summary.members, hide_index=True, width="stretch")
+            st.caption("يُعرض انتظام كل عضو فقط، لا درجاته: المجموعة للتشجيع لا للمنافسة.")
+
+            # Responsable : premier compte Google connecté ayant enregistré avec ce code (voir auth.group_leader)
+            if auth_on and my_group == group_code:
+                leader = auth.group_leader(df_all, group_code)
+                if account and leader == account.id:
+                    with st.expander("👑 لوحة مشرف المجموعة", expanded=False):
+                        show_leader_dashboard(group_code)
+                elif leader:
+                    st.caption(f"👑 مشرف المجموعة: {auth.account_name(df_all, leader)} "
+                               "(يرى مشاركة الأعضاء يوماً بيوم، لا درجاتهم).")
+                else:
+                    st.caption("👑 أول عضو يحفظ قياسه بهذا الرمز وهو متصل بحساب Google يصبح مشرف المجموعة.")

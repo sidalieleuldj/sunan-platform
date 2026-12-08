@@ -162,7 +162,7 @@ def test_daily_sunna_shown_checked_and_counted(fake_sheet):
     at = _app().run()
     at.sidebar.text_input[0].set_value("سيدي").run()
     # st.info transforme l'emoji de tête en icône : on compare le texte qui suit
-    assert any(sunna.text.split(" ", 1)[1] in i.value for i in at.sidebar.info)
+    assert any(sunna.text.split(" ", 1)[1] in m.value and "sunna-card" in m.value for m in at.sidebar.markdown)
     assert any("🏅 1/7" in c.value for c in at.sidebar.caption)   # défi d'hier compté
 
     _click(at, "تحليل")

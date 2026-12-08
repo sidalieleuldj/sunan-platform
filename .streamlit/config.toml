@@ -1,14 +1,32 @@
 # Thèmes clair et sombre natifs de Streamlit.
 # Le visiteur choisit le thème dans le menu ⋮ (System / Light / Dark) ; par défaut, celui de son appareil.
 
+[theme]
+# Police arabe moderne (Google Fonts), arrondis doux, boutons en pilule
+font = "Cairo:https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap"
+baseRadius = "0.9rem"
+buttonRadius = "full"
+metricValueFontWeight = 800
+showSidebarBorder = false
+
 [theme.light]
-primaryColor = "#1e5631"
-backgroundColor = "#f8f9fa"
-secondaryBackgroundColor = "#eef1ec"
-textColor = "#1a1a1a"
+primaryColor = "#1f7a4d"
+backgroundColor = "#f5f7f4"
+secondaryBackgroundColor = "#e8efe9"
+textColor = "#1c2421"
+borderColor = "#dbe4dc"
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef3ef"
 
 [theme.dark]
-primaryColor = "#c9a44c"
-backgroundColor = "#121212"
-secondaryBackgroundColor = "#1e1e1e"
-textColor = "#f2f2f2"
+primaryColor = "#d4ad55"
+backgroundColor = "#0f1513"
+secondaryBackgroundColor = "#1b2521"
+textColor = "#eef2ef"
+borderColor = "#2a3631"
+
+[theme.dark.sidebar]
+backgroundColor = "#141c19"
+secondaryBackgroundColor = "#1f2a26"
