@@ -6,7 +6,12 @@ from datetime import date, timedelta
 # ce qui permet de recalculer ou comparer l'historique plus tard.
 # v1 : accumulation déclarée avec un curseur.
 # v2 : accumulation mesurée à partir de la régularité des enregistrements.
-FORMULA_VERSION = 2
+# v3 : pas de diagnostic « gaspillage du temps » pendant les premiers jours d'un utilisateur.
+FORMULA_VERSION = 3
+
+# Nombre de jours enregistrés à partir duquel le diagnostic « gaspillage du temps » s'applique.
+# Avant, une accumulation basse reflète seulement un début, pas un manque de continuité.
+NEW_USER_DAYS = 3
 
 FOCUS_OPTIONS = ["عالم الأشياء", "عالم الأشخاص", "عالم الأفكار"]
 FOCUS_FACTORS = {"عالم الأشياء": 0.5, "عالم الأشخاص": 0.9, "عالم الأفكار": 1.4}
@@ -34,6 +39,7 @@ class Inputs:
     emotion: int = 5           # équilibre, 0-10
     align: int = 5             # clarté du but, 0-10
     team: bool = False
+    days_recorded: int = 99    # jours distincts enregistrés (aujourd'hui inclus) ; 99 = utilisateur installé
 
     def to_dict(self):
         return asdict(self)
@@ -67,7 +73,7 @@ def compute_scores(i: Inputs) -> Scores:
 
     if i.idea_focus == "عالم الأشياء":
         diag = DIAG_THINGS
-    elif i.accumulation < 3:
+    elif i.accumulation < 3 and i.days_recorded >= NEW_USER_DAYS:
         diag = DIAG_WASTE
     elif eff < 45:
         diag = DIAG_STAGNATION
@@ -83,6 +89,7 @@ class Accumulation:
     score: float      # 0-10
     streak: int       # jours consécutifs avec une mesure, jusqu'à aujourd'hui inclus
     days_7: int       # jours avec une mesure sur les 7 derniers jours (aujourd'hui inclus)
+    total_days: int   # jours distincts avec une mesure depuis le début (aujourd'hui inclus)
 
 
 def measure_accumulation(saved_dates, today=None):
@@ -106,7 +113,7 @@ def measure_accumulation(saved_dates, today=None):
 
     days_7 = sum(1 for d in days if today - d < timedelta(days=7))
     score = round(10 * (0.5 * days_7 / 7 + 0.5 * min(streak, 7) / 7), 1)
-    return Accumulation(score, streak, days_7)
+    return Accumulation(score, streak, days_7, len(days))
 
 
 def explain_scores(i: Inputs):

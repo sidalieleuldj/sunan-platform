@@ -46,6 +46,8 @@
 
 *L'accumulation est mesurée à partir de la régularité des sauvegardes (jours actifs sur 7 jours + série de jours consécutifs), et non plus déclarée avec un curseur.*
 
+**فترة البداية:** لا يُطبَّق تشخيص « 🌪️ الهدر الزمني » قبل اليوم الثالث من التسجيل، لأن التراكمية المنخفضة في البداية لا تعني انقطاعاً. *Pas de diagnostic « gaspillage du temps » avant le 3ᵉ jour enregistré.*
+
 Chaque score affiche aussi le détail de son calcul (« 🔍 لماذا هذه النتيجة؟ »).
 
 ---

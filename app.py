@@ -7,7 +7,7 @@ import streamlit as st
 
 from sunan import storage
 from sunan.scoring import (
-    DEFAULT_USER_NAME, FOCUS_OPTIONS, INDICATORS, Inputs, calculate_time_audit, compare_to_cohort,
+    DEFAULT_USER_NAME, FOCUS_OPTIONS, NEW_USER_DAYS, INDICATORS, Inputs, calculate_time_audit, compare_to_cohort,
     compute_scores, daily_trend, explain_scores, get_civilization_stage, get_resources,
     measure_accumulation, normalize_user_name, validate_inputs,
 )
@@ -129,8 +129,9 @@ with st.sidebar:
     st.caption(f"🔗 {acc.streak} يوم متتالٍ · 📅 {acc.days_7}/7 أيام هذا الأسبوع")
     if history_error:
         st.caption("⚠️ تعذّر تحميل السجل: التراكمية محسوبة على قياس اليوم فقط.")
-    elif acc.days_7 == 1:
-        st.caption("🌱 احفظ قياسك كل يوم لترتفع تراكميتك.")
+    elif acc.total_days < NEW_USER_DAYS:
+        st.caption(f"🌱 بداية الطريق (اليوم {acc.total_days} من {NEW_USER_DAYS}): احفظ قياسك كل يوم لترتفع تراكميتك. "
+                   "لا يُطبَّق تشخيص « الهدر الزمني » قبل ذلك.")
 
     with st.expander("⚙️ المعايير الرقمية", expanded=False):
         d_hours = st.slider("ساعات التصفح", 0.0, 16.0, 4.0)
@@ -146,7 +147,7 @@ with st.sidebar:
     calc_btn = st.button("🚀 تحليل الوعي الحضاري")
 
 inputs = Inputs(
-    idea_focus=idea_focus, accumulation=acc.score, d_hours=float(d_hours), p_ratio=float(p_ratio),
+    idea_focus=idea_focus, accumulation=acc.score, days_recorded=acc.total_days, d_hours=float(d_hours), p_ratio=float(p_ratio),
     projects=int(projects), quality=int(quality), orig=int(orig), replies=int(replies),
     emotion=int(emotion), align=int(align), team=bool(team),
 )

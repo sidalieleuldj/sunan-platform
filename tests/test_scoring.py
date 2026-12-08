@@ -6,7 +6,7 @@ import pytest
 
 from sunan.scoring import (
     DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE,
-    FORMULA_VERSION, Inputs, calculate_time_audit, compare_to_cohort, compute_scores,
+    FORMULA_VERSION, NEW_USER_DAYS, Inputs, calculate_time_audit, compare_to_cohort, compute_scores,
     daily_trend, explain_scores, get_civilization_stage, get_resources, measure_accumulation,
     normalize_user_name, validate_inputs,
 )
@@ -147,8 +147,8 @@ def _days_ago(*offsets):
     return [TODAY - timedelta(days=o) for o in offsets]
 
 
-def test_formula_version_is_2():
-    assert FORMULA_VERSION == 2
+def test_formula_version_is_3():
+    assert FORMULA_VERSION == 3
 
 
 @pytest.mark.parametrize("saved, score, streak, days_7", [
@@ -199,3 +199,32 @@ def test_daily_trend_averages_per_day_and_over_7_days():
     assert t["Score_Eff"].tolist() == [20, 50, 90]           # moyenne du jour
     assert t["Score_Eff_trend"].tolist() == [20, 35, 90]     # fenêtre de 7 jours
     assert daily_trend(df.iloc[0:0]).empty
+
+
+# --- Période de démarrage : pas de « gaspillage du temps » les premiers jours ---
+
+@pytest.mark.parametrize("days_recorded, expected", [
+    (1, DIAG_STAGNATION),   # 1er jour : la règle suivante s'applique (ici, fonctionnement < 45)
+    (2, DIAG_STAGNATION),
+    (3, DIAG_WASTE),        # à partir du 3e jour enregistré, le diagnostic s'applique
+    (99, DIAG_WASTE),       # utilisateur installé après une interruption
+])
+def test_waste_diagnosis_waits_for_new_users(days_recorded, expected):
+    assert NEW_USER_DAYS == 3
+    assert compute_scores(Inputs(accumulation=1.4, days_recorded=days_recorded)).diag == expected
+
+
+def test_new_user_with_good_scores_can_be_effective_from_day_one():
+    i = Inputs(accumulation=1.4, days_recorded=1, projects=5, quality=5, d_hours=1, orig=10, replies=0, emotion=10)
+    assert compute_scores(i).diag == DIAG_EFFECTIVE
+
+
+def test_grace_period_changes_only_the_diagnosis_not_the_scores():
+    early = compute_scores(Inputs(accumulation=1.4, days_recorded=1))
+    later = compute_scores(Inputs(accumulation=1.4, days_recorded=5))
+    assert (early.eff, early.def_s, early.coh) == (later.eff, later.def_s, later.coh)
+
+
+def test_measure_accumulation_counts_total_days():
+    assert measure_accumulation([], TODAY).total_days == 1
+    assert measure_accumulation(_days_ago(0, 1, 30, 30, 200), TODAY).total_days == 4

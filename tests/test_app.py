@@ -82,7 +82,8 @@ def test_analyse_save_and_history(fake_sheet):
     assert fake_sheet.rows[0] == storage.ALL_COLUMNS
     saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
     assert saved["Name"] == "سيدي" and len(fake_sheet.rows[-1]) == len(storage.ALL_COLUMNS)
-    assert saved["Formula_Version"] == "2"
+    assert saved["Formula_Version"] == "3"
+    assert saved["days_recorded"] == "2"  # 2026-01-01 + aujourd'hui
     assert saved["accumulation"] == "1.4"  # valeur mesurée, enregistrée avec la mesure
     assert fake_sheet.opened["count"] == 1  # connexion mise en cache
 
@@ -125,3 +126,24 @@ def test_user_whose_saved_dates_are_all_invalid_does_not_crash(fake_sheet):
     at.sidebar.text_input[0].set_value("sans-date").run()
     assert not at.exception
     assert any("لا توجد بيانات تاريخية" in i.value for i in at.info)
+
+
+def test_new_user_is_not_diagnosed_with_time_waste(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("جديد").run()
+    assert any("بداية الطريق (اليوم 1 من 3)" in c.value for c in at.sidebar.caption)
+    _click(at, "تحليل")
+    assert not at.exception
+    assert at.session_state["res"]["inputs"].days_recorded == 1
+    assert at.session_state["res"]["scores"].diag != "🌪️ الهدر الزمني"
+
+
+def test_established_user_after_a_break_is_still_diagnosed(fake_sheet):
+    for day in ("2026-01-02", "2026-01-03", "2026-01-04"):
+        fake_sheet.rows.append(["قديم", day, "50", "50", "50", "x"])
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("قديم").run()
+    _click(at, "تحليل")
+    assert not at.exception
+    assert at.session_state["res"]["inputs"].days_recorded == 4
+    assert at.session_state["res"]["scores"].diag == "🌪️ الهدر الزمني"
