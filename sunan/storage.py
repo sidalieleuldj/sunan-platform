@@ -13,6 +13,7 @@ from datetime import datetime
 import pandas as pd
 
 from .auth import ACCOUNT_COLUMN
+from .goals import GOALS_COLUMN
 from .groups import GROUP_COLUMN, normalize_group_code
 from .scoring import FORMULA_VERSION, Inputs, Scores, normalize_user_name
 
@@ -21,7 +22,7 @@ SHEET_KEY = "1uXX-R40l8JQrPX8lcAxWbzxeeSs8Q5zaMF_DZ-R8TmE"
 BASE_COLUMNS = ['Name', 'Date', 'Score_Eff', 'Score_Def', 'Score_Coh', 'Diagnosis']
 INPUT_COLUMNS = list(Inputs().to_dict().keys())
 # Nouvelles colonnes : toujours ajoutées à la fin, la lecture se fait par position.
-EXTRA_COLUMNS = ['Timestamp', 'Formula_Version'] + INPUT_COLUMNS + [GROUP_COLUMN, ACCOUNT_COLUMN]
+EXTRA_COLUMNS = ['Timestamp', 'Formula_Version'] + INPUT_COLUMNS + [GROUP_COLUMN, ACCOUNT_COLUMN, GOALS_COLUMN]
 ALL_COLUMNS = BASE_COLUMNS + EXTRA_COLUMNS
 SCORE_COLUMNS = ['Score_Eff', 'Score_Def', 'Score_Coh']
 
@@ -59,15 +60,15 @@ def parse_history(rows):
     return df.reset_index(drop=True)
 
 
-def build_row(user_name, inputs: Inputs, scores: Scores, now=None, group="", account=""):
-    """Ligne à ajouter dans la feuille, dans l'ordre de ALL_COLUMNS."""
+def build_row(user_name, inputs: Inputs, scores: Scores, now=None, group="", account="", goals=""):
+    """Ligne à ajouter dans la feuille, dans l'ordre de ALL_COLUMNS (`goals` : goals.Goals.encode())."""
     now = now or datetime.now()
     values = inputs.to_dict()
     return [
         user_name, now.strftime("%Y-%m-%d"),
         str(scores.eff), str(scores.def_s), str(scores.coh), scores.diag,
         now.strftime("%Y-%m-%d %H:%M:%S"), str(FORMULA_VERSION),
-    ] + [str(values[c]) for c in INPUT_COLUMNS] + [normalize_group_code(group), account]
+    ] + [str(values[c]) for c in INPUT_COLUMNS] + [normalize_group_code(group), account, goals]
 
 
 def ensure_header(sheet):
@@ -79,13 +80,13 @@ def ensure_header(sheet):
         sheet.update(range_name="A1", values=[ALL_COLUMNS])
 
 
-def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None, group="", account=""):
+def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None, group="", account="", goals=""):
     """Enregistre une mesure et retourne la ligne écrite.
 
     `account` : empreinte du compte connecté (voir auth.account_id), "" si anonyme.
     """
     ensure_header(sheet)
-    row = build_row(user_name, inputs, scores, now, group, account)
+    row = build_row(user_name, inputs, scores, now, group, account, goals)
     sheet.append_row(row, value_input_option="RAW")
     return row
 
@@ -172,7 +173,7 @@ EXPORT_COLUMNS = [
     ("p_ratio", "نسبة الإنتاج"), ("projects", "مشاريع منجزة"), ("quality", "جودة المخرج"),
     ("orig", "بصمة أصلية"), ("replies", "ردود"), ("emotion", "الاتزان"), ("align", "وضوح الغاية"),
     ("team", "عمل جماعي"), ("daily_sunna", "سُنّة اليوم"), ("daily_done", "أُنجزت السُّنّة"),
-    (GROUP_COLUMN, "رمز المجموعة"), ("Formula_Version", "نسخة المعادلة"),
+    (GROUP_COLUMN, "رمز المجموعة"), (GOALS_COLUMN, "الأهداف"), ("Formula_Version", "نسخة المعادلة"),
 ]
 EXPORT_LABELS_EN = {
     "Date": "Date", "Timestamp": "Time", "Score_Eff": "Effectiveness", "Score_Def": "Immunity",
@@ -180,7 +181,7 @@ EXPORT_LABELS_EN = {
     "days_recorded": "Days recorded", "d_hours": "Browsing hours", "p_ratio": "Production ratio",
     "projects": "Completed projects", "quality": "Output quality", "orig": "Original posts", "replies": "Replies",
     "emotion": "Composure", "align": "Clarity of purpose", "team": "Teamwork", "daily_sunna": "Today's sunna",
-    "daily_done": "Sunna done", GROUP_COLUMN: "Group code", "Formula_Version": "Formula version",
+    "daily_done": "Sunna done", GROUP_COLUMN: "Group code", GOALS_COLUMN: "Goals", "Formula_Version": "Formula version",
 }
 # Colonnes dont les valeurs sont des textes du domaine, traduits dans l'export anglais
 _TRANSLATED_VALUES = ("Diagnosis", "idea_focus")

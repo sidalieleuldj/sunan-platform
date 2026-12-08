@@ -103,11 +103,12 @@ def test_append_measure_upgrades_header_from_previous_version():
     assert df.loc[0, "days_recorded"] == ""  # anciennes lignes : colonne vide
 
 
-def test_group_is_saved_last_and_normalized():
+def test_group_is_saved_at_the_end_and_normalized():
     sheet = FakeSheet([storage.ALL_COLUMNS])
     inputs = Inputs()
     storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW, group="  Fariq  NOUR ")
-    assert storage.ALL_COLUMNS[-2:] == ["Group", "Account"]
+    # Nouvelles colonnes toujours ajoutées à la fin : les anciennes lignes restent lisibles par position
+    assert storage.ALL_COLUMNS[-3:] == ["Group", "Account", "Goals"]
     saved = dict(zip(storage.ALL_COLUMNS, sheet.rows[-1]))
     assert saved["Group"] == "fariq nour" and saved["Account"] == ""
     df = storage.parse_history(sheet.get_all_values())

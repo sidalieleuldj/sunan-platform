@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, badges, history, i18n, monthly, privacy, reminder, report, storage
+from sunan import auth, badges, goals, history, i18n, monthly, privacy, reminder, report, storage
 from sunan.i18n import T, tr
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, daily_participation, group_summary,
@@ -367,6 +367,37 @@ def show_monthly(review):
             st.success(T(f"🌟 أكبر تقدّم هذا الشهر: {best[1]} (\u2066+{best[2]:.1f}\u2069 نقطة)",
                          f"🌟 Biggest progress this month: {tr(best[1])} (+{best[2]:.1f} points)"))
 
+def show_goals(items, pending):
+    """Progression des objectifs personnels sur les 7 derniers jours."""
+    with st.container(border=True, key="card_goals"):
+        st.markdown(T("### 🎯 أهدافي (آخر 7 أيام)", "### 🎯 My goals (last 7 days)"))
+        if not items:
+            st.caption(T("حدّد أهدافك في الشريط الجانبي (« 🎯 أهدافي »): هدف لكل مؤشر، وعدد أيام الحفظ في الأسبوع.",
+                         "Set your goals in the sidebar (“🎯 My goals”): a target for each indicator, "
+                         "and how many days a week to save."))
+            return
+        for item in items:
+            if item.key == "days":
+                label = T("📅 أيام الحفظ", "📅 Days saved")
+                value = f"\u2066{item.current}/{item.target}\u2069" + T(" أيام", " days")
+            else:
+                label = tr(item.label)
+                shown = "—" if item.current is None else f"{round(item.current)}"
+                value = f"\u2066{shown} / {item.target}\u2069"
+            mark = " ✅" if item.reached else ""
+            st.progress(item.ratio, text=f"**{label}**{mark} · {value}")
+        reached = sum(i.reached for i in items)
+        if reached == len(items):
+            st.success(T("🏆 بلغت كل أهدافك هذا الأسبوع: ثبّتها أو ارفعها قليلاً!",
+                         "🏆 You reached all your goals this week: keep them or raise them a little!"))
+        else:
+            st.caption(T(f"بلغت \u2066{reached}/{len(items)}\u2069 من أهدافك. المؤشرات: متوسط قياساتك المحفوظة في آخر 7 أيام.",
+                         f"{reached}/{len(items)} goals reached. Indicators: average of your saved measurements "
+                         "over the last 7 days."))
+        if pending:
+            st.caption(T("✏️ أهداف جديدة: تُحفظ مع قياسك القادم.", "✏️ New goals: saved with your next measurement."))
+
+
 def show_welcome():
     """Avant la première analyse : les trois étapes, en cartes."""
     st.markdown(T("### 👋 ابدأ في ثلاث خطوات", "### 👋 Get started in three steps"))
@@ -517,6 +548,20 @@ with st.sidebar:
             file_name="sunan-reminder.ics",
         )
 
+    # Objectifs : préremplis avec ceux de la dernière mesure de ce nom, enregistrés avec la prochaine
+    saved_goals = goals.latest_goals(user_history)
+    with st.expander(T("🎯 أهدافي", "🎯 My goals")):
+        st.caption(T("هدف لكل مؤشر (0 = بلا هدف) وعدد أيام الحفظ في الأسبوع. تُقاس على آخر 7 أيام.",
+                     "A target for each indicator (0 = none) and how many days a week to save. Measured over the last 7 days."))
+        goal_values = {}
+        for col, label in INDICATORS:
+            goal_values[col] = st.slider(tr(label), 0, 100, saved_goals.scores[col], step=goals.SCORE_STEP,
+                                         key=f"goal_{col}_{clean_user_name}")
+        goal_days = st.slider(T("📅 أيام الحفظ في الأسبوع", "📅 Days saved per week"), 0, 7, saved_goals.days,
+                              key=f"goal_days_{clean_user_name}")
+    my_goals = goals.Goals(eff=goal_values["Score_Eff"], def_s=goal_values["Score_Def"], coh=goal_values["Score_Coh"],
+                           days=goal_days)
+
     with st.expander(T("⚙️ المعايير الرقمية", "⚙️ Digital criteria"), expanded=False):
         # Clés fixes : un libellé traduit ne doit pas réinitialiser les réponses quand on change de langue
         d_hours = st.slider(T("ساعات التصفح", "Browsing hours"), 0.0, 16.0, 4.0, key="d_hours")
@@ -630,6 +675,7 @@ with tab_today:
                                                res.get("date", today)),
                     monthly=monthly.monthly_review(report_history, res.get("date", today)),
                     lang=report_lang,
+                    goals=goals.goal_progress(report_history, my_goals, res.get("date", today)),
                 )
 
             st.download_button(
@@ -662,7 +708,8 @@ with tab_today:
                         try:
                             # Écrit puis ajoute la ligne au cache partagé, sans relire toute la feuille
                             _history_cache().write(lambda: storage.append_measure(
-                                sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id))
+                                sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id,
+                                goals=my_goals.encode()))
                         except Exception as e:
                             st.error(T("فشل الحفظ في الأرشيف", "Saving failed") + f": {type(e).__name__}: {e}")
                         else:
@@ -680,6 +727,8 @@ with tab_path:
         st.error(T("⚠️ تعذّر تحميل السجل التاريخي من Google Sheets.", "⚠️ Could not load the history from Google Sheets.")
                  + f" ({history_error})")
     elif not df_all.empty:
+        if not name_locked:
+            show_goals(goals.goal_progress(user_history, my_goals, today), pending=my_goals != saved_goals)
         if not name_locked and not user_history.empty:
             show_monthly(monthly.monthly_review(user_history, today))
         st.subheader(T("📊 موقعك مقارنة بالجيل الرقمي", "📊 Where you stand in the digital generation"))
