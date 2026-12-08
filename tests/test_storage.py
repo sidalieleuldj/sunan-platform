@@ -108,7 +108,7 @@ def test_group_is_saved_at_the_end_and_normalized():
     inputs = Inputs()
     storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW, group="  Fariq  NOUR ")
     # Nouvelles colonnes toujours ajoutées à la fin : les anciennes lignes restent lisibles par position
-    assert storage.ALL_COLUMNS[-3:] == ["Group", "Account", "Goals"]
+    assert storage.ALL_COLUMNS[-4:] == ["Group", "Account", "Goals", "Note"]
     saved = dict(zip(storage.ALL_COLUMNS, sheet.rows[-1]))
     assert saved["Group"] == "fariq nour" and saved["Account"] == ""
     df = storage.parse_history(sheet.get_all_values())

@@ -220,3 +220,12 @@ def test_report_goals_section_in_both_languages():
     assert not _ARABIC.search(en)
     omitted, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0, None, goals=[]))
     assert "أهدافي" not in omitted
+
+
+def test_report_note_section():
+    i = Inputs()
+    s = compute_scores(i)
+    en, _ = _text(build_report("Sidi", DAY, i, s, ACC, 0, None, note="Morning reading helped 📖", lang="en"))
+    assert "Today's note" in en and "Morning reading helped" in en
+    without, _ = _text(build_report("Sidi", DAY, i, s, ACC, 0, None, lang="en"))
+    assert "Today's note" not in without
