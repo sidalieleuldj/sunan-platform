@@ -144,12 +144,13 @@ class _Report:
         pdf.ln(9)
 
 
-def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None):
+def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None, badges=None):
     """Construit le rapport PDF et retourne ses octets.
 
     - `inputs`, `scores` : la mesure analysée ;
     - `accumulation` : scoring.Accumulation ; `challenges` : défis accomplis sur 7 jours ;
-    - `trend` : scoring.daily_trend(...) de l'utilisateur, ou None / vide si pas d'historique.
+    - `trend` : scoring.daily_trend(...) de l'utilisateur, ou None / vide si pas d'historique ;
+    - `badges` : badges.BadgeStatus (jours enregistrés), ou None pour omettre la section.
     """
     day = day or date.today()
     r = _Report()
@@ -197,6 +198,20 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
         r.paragraph(f"سُنّة اليوم: {_strip_emoji(sunna.text)} — {done} (تقوّي {INDICATOR_NAMES[sunna.indicator]})")
         if inputs.daily_done:
             r.row(f"مكافأة {INDICATOR_NAMES[sunna.indicator]}", f"+{DAILY_SUNNA_BONUS}")
+
+    # Badges d'assiduité (jours enregistrés seulement)
+    if badges is not None:
+        r.heading("الشارات")
+        if badges.earned:
+            r.paragraph("المكتسبة: " + "، ".join(b.name for b in badges.earned))
+        else:
+            r.paragraph("لا شارات بعد: احفظ قياسك ثلاثة أيام متتالية لتنال أولاها.")
+        r.row("أطول سلسلة (أيام محفوظة)", f"{badges.best_streak}")
+        r.row("مجموع الأيام المحفوظة", f"{badges.total_days}")
+        if badges.next_streak:
+            r.row(f"التالية: {badges.next_streak.name}", f"{badges.current_streak} / {badges.next_streak.threshold}")
+        if badges.next_total:
+            r.row(f"التالية: {badges.next_total.name}", f"{badges.total_days} / {badges.next_total.threshold}")
 
     # Parcours : les 30 jours du calendrier qui finissent le jour du rapport (pas les 30 dernières mesures)
     if trend is not None and not trend.empty:

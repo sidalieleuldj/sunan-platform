@@ -80,3 +80,18 @@ def test_row_at_the_bottom_of_a_page_moves_whole_to_the_next_page():
     assert r.pdf.page_no() == 2                   # pas de 3e page : libellé et valeur ensemble
     text, pages = _text(bytes(r.pdf.output()))
     assert pages == 2 and "44 / 100" in PdfReader(io.BytesIO(bytes(r.pdf.output()))).pages[1].extract_text()
+
+
+def test_report_badges_section():
+    from sunan import badges
+    i = Inputs()
+    state = badges.badge_status([DAY - timedelta(days=d) for d in range(1, 8)], DAY)
+    text, _ = _text(build_report("a", DAY, i, compute_scores(i), ACC, 0, None, badges=state))
+    assert "الشارات" in text
+    assert "بذرة الثبات" in text and "أسبوع كامل" in text
+    assert "7 / 14" in text and "7 / 10" in text        # prochaines : série et cumul, de gauche à droite
+
+    none, _ = _text(build_report("a", DAY, i, compute_scores(i), ACC, 0, None, badges=badges.badge_status([], DAY)))
+    assert "لا شارات بعد" in none
+    omitted, _ = _text(build_report("a", DAY, i, compute_scores(i), ACC, 0, None))
+    assert "الشارات" not in omitted
