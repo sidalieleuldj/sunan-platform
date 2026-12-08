@@ -359,3 +359,13 @@ def test_save_is_refused_when_history_cannot_be_read(fake_sheet, monkeypatch):
     assert not at.exception
     assert len(fake_sheet.rows) == rows_before
     assert any("للتحقق من الاسم" in e.value for e in at.error)
+
+
+def test_pdf_report_button_after_analysis(fake_sheet):
+    at = _app().run()
+    assert not at.get("download_button")
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    _click(at, "تحليل")
+    assert not at.exception
+    buttons = at.get("download_button")
+    assert len(buttons) == 1 and "PDF" in buttons[0].proto.label

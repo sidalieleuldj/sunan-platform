@@ -100,6 +100,8 @@ sunan/scoring.py    ← le calcul des indicateurs (fonctions pures)
 sunan/storage.py    ← la lecture et l'écriture dans Google Sheets
 sunan/groups.py     ← les groupes
 sunan/auth.py       ← la connexion Google (optionnelle)
+sunan/report.py     ← le rapport PDF
+sunan/fonts/        ← police Amiri (SIL OFL, voir OFL.txt) pour l'arabe dans le PDF
 tests/              ← les tests automatiques
 ```
 
@@ -114,6 +116,13 @@ python -m pytest -q
 Les tests s'exécutent aussi automatiquement sur GitHub à chaque pull request (onglet **Actions**).
 
 **Format de la feuille Google :** les 6 premières colonnes (`Name, Date, Score_Eff, Score_Def, Score_Coh, Diagnosis`) restent inchangées. Les colonnes suivantes enregistrent l'heure, la version des formules (`Formula_Version`) et toutes les réponses. L'en-tête est complété automatiquement lors de la première sauvegarde.
+
+### 📄 Rapport PDF / تقرير PDF
+
+Après une analyse, le bouton « 📄 تحميل التقرير (PDF) » télécharge un rapport : scores, diagnostic,
+cycle civilisationnel, audit du temps, détail de chaque score, régularité (accumulation, série, défis),
+sunna du jour, courbe des 30 derniers jours et plan d'action. Le PDF n'est généré qu'au clic.
+L'arabe est mis en forme avec `fpdf2` + `uharfbuzz` et la police Amiri incluse dans le dépôt.
 
 ### 🔐 Connexion Google (optionnelle) / الدخول بحساب Google
 

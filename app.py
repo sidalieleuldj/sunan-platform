@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, storage
+from sunan import auth, report, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
 )
@@ -266,6 +266,22 @@ if isinstance(res, dict):
         fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=['الفعالية', 'المناعة', 'التماسك', 'الفعالية'], fill='toself', fillcolor='rgba(30, 86, 49, 0.2)', line=dict(color='#c9a44c', width=4)))
         fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"))
         st.plotly_chart(fig, width="stretch")
+
+        # Rapport PDF généré seulement au clic (fonction passée à `data`) : rien n'est calculé sinon
+        report_history = user_history
+
+        def make_report():
+            return report.build_report(
+                clean_user_name, res.get("date", today), res_inputs, scores, acc,
+                weekly_challenges(report_history, res.get("date", today), res_inputs.daily_done),
+                daily_trend(report_history),
+            )
+
+        st.download_button(
+            "📄 تحميل التقرير (PDF)", data=make_report, on_click="ignore",
+            file_name=f"sunan-{res.get('date', today).isoformat()}.pdf", mime="application/pdf",
+            help="نتائج هذا التحليل، تفسيرها، انتظامك ومسارك خلال آخر 30 يوماً.",
+        )
 
         if st.button("💾 حفظ في الأرشيف الحضاري"):
             if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
