@@ -364,12 +364,14 @@ if isinstance(res, dict):
                 clean_user_name, res.get("date", today), res_inputs, scores, acc,
                 weekly_challenges(report_history, res.get("date", today), res_inputs.daily_done),
                 daily_trend(report_history),
+                badges=badges.badge_status(list(report_history['Date']) if not report_history.empty else [],
+                                           res.get("date", today)),
             )
 
         st.download_button(
             "📄 تحميل التقرير (PDF)", data=make_report, on_click="ignore",
             file_name=f"sunan-{res.get('date', today).isoformat()}.pdf", mime="application/pdf",
-            help="نتائج هذا التحليل، تفسيرها، انتظامك ومسارك خلال آخر 30 يوماً.",
+            help="نتائج هذا التحليل، تفسيرها، انتظامك وشاراتك، ومسارك خلال آخر 30 يوماً.",
         )
 
         if st.button("💾 حفظ في الأرشيف الحضاري"):

@@ -144,7 +144,8 @@ relire. Une modification faite directement dans la feuille apparaît donc dans l
 ### 📄 Rapport PDF / تقرير PDF
 
 Après une analyse, le bouton « 📄 تحميل التقرير (PDF) » télécharge un rapport : scores, diagnostic,
-cycle civilisationnel, audit du temps, détail de chaque score, régularité (accumulation, série, défis),
+cycle civilisationnel, audit du temps, détail de chaque score, régularité (accumulation, série, défis), badges
+(obtenus et prochains),
 sunna du jour, courbe des 30 derniers jours et plan d'action. Le PDF n'est généré qu'au clic.
 L'arabe est mis en forme avec `fpdf2` + `uharfbuzz` et la police Amiri incluse dans le dépôt.
 
