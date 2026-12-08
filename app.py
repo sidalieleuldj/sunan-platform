@@ -42,8 +42,21 @@ PATTERN = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
            "%3Cg fill='none' stroke='rgba(128,128,128,0.10)' stroke-width='1'%3E%3Crect x='18' y='18' width='20' height='20'/%3E"
            "%3Crect x='18' y='18' width='20' height='20' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E\")")
 
+# Mise en page de droite à gauche en arabe : la barre latérale passe à droite (Streamlit la place
+# toujours à gauche). Repliée, elle a une largeur nulle : on la masque au lieu de la décaler hors de
+# l'écran vers la gauche. La poignée de redimensionnement, prévue pour le bord droit, est retirée.
+RTL_LAYOUT = """
+    [data-testid="stAppViewContainer"] { flex-direction: row-reverse; }
+    [data-testid="stSidebar"] { transform: none !important; overflow: hidden; }
+    [data-testid="stSidebar"] > div:nth-child(2) { display: none; }
+    [data-testid="stSidebarHeader"] { flex-direction: row-reverse; }
+    [data-testid="stHeader"], [data-testid="stToolbar"] { direction: rtl; }
+    [data-testid="stSidebarCollapseButton"] button, [data-testid="stExpandSidebarButton"] { transform: scaleX(-1); }
+""" if DIR == "rtl" else ""
+
 st.markdown(f"""
 <style>
+    {RTL_LAYOUT}
     html, body, [class*="css"] {{ text-align: {ALIGN}; }}
     .stMarkdown, p, h1, h2, h3, h4, label, .stAlert, ul, ol, li {{ text-align: {ALIGN} !important; direction: {DIR} !important; }}
     .block-container {{ padding-top: 3.6rem; max-width: 1180px; }}
