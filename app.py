@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, badges, history, privacy, report, storage
+from sunan import auth, badges, history, privacy, reminder, report, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, daily_participation, group_summary,
     member_days, members_to_encourage, normalize_group_code, weekly_goal_history,
@@ -81,6 +81,16 @@ st.markdown(f"""
     .stTabs [data-baseweb="tab"] {{ border-radius: 999px !important; padding: 6px 18px; background: rgba(128,128,128,0.09); height: auto; }}
     .stTabs [aria-selected="true"] {{ background: rgba(31,122,77,0.18); }}
     .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display: none; }}
+
+    /* Rappel du jour */
+    .reminder {{ display: flex; gap: 14px; align-items: center; direction: rtl; border-radius: 18px; padding: 14px 18px;
+        margin: -0.4rem 0 1rem; background: linear-gradient(135deg, rgba(244,114,48,0.20), rgba(244,114,48,0.06));
+        border: 1px solid rgba(244,114,48,0.5); }}
+    .reminder.calm {{ background: linear-gradient(135deg, rgba(37,125,224,0.16), rgba(37,125,224,0.05));
+        border-color: rgba(37,125,224,0.45); }}
+    .reminder .icon {{ font-size: 1.9rem; line-height: 1; }}
+    .reminder b {{ display: block; font-size: 1.05rem; }}
+    .reminder span {{ opacity: 0.8; font-size: 0.92rem; }}
 
     /* Accueil avant la première analyse */
     .step {{ font-size: 2rem; line-height: 1; margin-bottom: 6px; }}
@@ -275,6 +285,24 @@ def show_hero(name, streak, n_badges, day):
         unsafe_allow_html=True,
     )
 
+def show_reminder(status, to_win):
+    """Bandeau du jour si le quiz n'est pas encore enregistré aujourd'hui (rien sinon)."""
+    if status.saved_today:
+        return
+    if status.streak_at_risk:
+        icon, cls = "🔥", ""
+        title = f"لم تحفظ قياس اليوم بعد: احفظه لتحافظ على سلسلة {status.streak} {'يوم' if status.streak == 1 else 'أيام'}"
+    elif status.total_days:
+        icon, cls, title = "⏰", "calm", "لم تحفظ قياس اليوم بعد: ابدأ سلسلة جديدة"
+    else:
+        return   # première visite : l'accueil en trois étapes suffit
+    hint = "حلّل ثم احفظ قبل نهاية اليوم."
+    if to_win:
+        hint += " وستنال: " + "، ".join(b.label for b in to_win)
+    st.markdown(f'<div class="reminder {cls}"><div class="icon">{icon}</div>'
+                f'<div><b>{html.escape(title)}</b><span>{html.escape(hint)}</span></div></div>',
+                unsafe_allow_html=True)
+
 def show_welcome():
     """Avant la première analyse : les trois étapes, en cartes."""
     st.markdown("### 👋 ابدأ في ثلاث خطوات")
@@ -377,6 +405,16 @@ with st.sidebar:
     with st.expander(f"🏅 شاراتي (\u2066{len(badge_state.earned)}/{len(badges.ALL_BADGES)}\u2069)"):
         show_badges(badge_state)
 
+    with st.expander("⏰ تذكير يومي"):
+        st.caption("أضف إلى تقويم هاتفك موعداً يتكرر كل يوم ليذكّرك بحفظ قياسك. "
+                   "افتح الملف بعد تحميله ثم اختر « إضافة » (Google Calendar أو تقويم iPhone أو Outlook).")
+        remind_at = st.time_input("ساعة التذكير", reminder.DEFAULT_TIME, step=timedelta(minutes=15), key="remind_at")
+        st.download_button(
+            "📅 أضف التذكير إلى تقويمي", width="stretch", on_click="ignore", mime="text/calendar",
+            data=lambda: reminder.ics_calendar(remind_at, privacy.app_base_url(st.secrets), start=today),
+            file_name="sunan-reminder.ics",
+        )
+
     with st.expander("⚙️ المعايير الرقمية", expanded=False):
         d_hours = st.slider("ساعات التصفح", 0.0, 16.0, 4.0)
         p_ratio = st.slider("نسبة الإنتاج", 0.0, 1.0, 0.2)
@@ -399,7 +437,9 @@ inputs = Inputs(
 )
 
 # --- 6. DASHBOARD PRINCIPAL ---
-show_hero(clean_user_name, acc.streak, len(badge_state.earned), today)
+show_hero(clean_user_name, badge_state.current_streak, len(badge_state.earned), today)
+reminder_slot = st.empty()   # rempli à la fin : une sauvegarde faite plus bas compte déjà
+saved_now = False
 tab_today, tab_path, tab_group = st.tabs(["🧭 تحليل اليوم", "📈 مساري", "👥 مجموعتي"])
 
 with tab_today:
@@ -506,6 +546,7 @@ with tab_today:
                         except Exception as e:
                             st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                         else:
+                            saved_now = True
                             st.balloons(); st.success("تم التوثيق!")
                             for b in badges_to_win:
                                 st.success(f"🏅 شارة جديدة: {b.label} ({b.threshold} {'يوماً متتالياً' if b.family == 'streak' else 'يوماً'})")
@@ -653,3 +694,9 @@ with tab_group:
                                "(يرى مشاركة الأعضاء يوماً بيوم، لا درجاتهم).")
                 else:
                     st.caption("👑 أول عضو يحفظ قياسه بهذا الرمز وهو متصل بحساب Google يصبح مشرف المجموعة.")
+
+# --- 9. RAPPEL DU JOUR (au-dessus des onglets) ---
+if can_save:
+    with reminder_slot.container():
+        show_reminder(reminder.day_status(saved_dates + ([today] if saved_now else []), today),
+                      () if saved_now else badges_to_win)
