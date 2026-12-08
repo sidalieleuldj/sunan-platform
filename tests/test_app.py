@@ -369,3 +369,35 @@ def test_pdf_report_button_after_analysis(fake_sheet):
     assert not at.exception
     buttons = at.get("download_button")
     assert len(buttons) == 1 and "PDF" in buttons[0].proto.label
+
+
+def test_new_service_account_key_reopens_the_connection(fake_sheet):
+    """Changer la clé dans les secrets ouvre une nouvelle connexion, sans redémarrer le serveur."""
+    at = _app()
+    at.secrets["service_account"] = {"private_key": "a\\nb", "private_key_id": "old"}
+    at.run()
+    assert fake_sheet.opened["count"] == 1
+    st.cache_data.clear()
+    at.secrets["service_account"] = {"private_key": "c\\nd", "private_key_id": "new"}
+    at.run()
+    assert not at.exception
+    assert fake_sheet.opened["count"] == 2
+
+
+def test_failed_read_drops_the_cached_connection(fake_sheet, monkeypatch):
+    """Une connexion qui n'arrive plus à lire (clé supprimée) n'est pas gardée en cache."""
+    at = _app().run()
+    assert fake_sheet.opened["count"] == 1
+    rows = fake_sheet.get_all_values()
+
+    def revoked():
+        raise RuntimeError("invalid_grant: Invalid JWT Signature.")
+    monkeypatch.setattr(fake_sheet, "get_all_values", revoked)
+    st.cache_data.clear()
+    at.run()
+    assert any("Invalid JWT" in e.value for e in at.error)
+
+    monkeypatch.setattr(fake_sheet, "get_all_values", lambda: rows)   # clé remplacée
+    at.run()
+    assert not at.exception and not any("Invalid JWT" in e.value for e in at.error)
+    assert fake_sheet.opened["count"] == 2   # nouvelle connexion ouverte
