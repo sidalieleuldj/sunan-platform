@@ -91,9 +91,9 @@ de la dernière mesure du même nom ; le rapport PDF les reprend (`sunan/goals.p
 
 Après une analyse, un champ « 📝 ملاحظة اليوم » (280 caractères au plus) permet d'écrire une courte réflexion :
 ce qui a aidé, ce qui a freiné. Elle est enregistrée avec la mesure (colonne `Note`) et reprise dans le rapport PDF.
-Elle est **privée** : jamais affichée dans le groupe ni au responsable, et relue (journal « 📝 ملاحظاتي » dans
-« 📈 مساري », export CSV) seulement par le compte Google qui possède le nom, car un nom libre peut être tapé par
-n'importe qui. Le champ n'apparaît donc que si la connexion Google est configurée (`sunan/notes.py`).
+Elle est **privée** : jamais affichée dans le groupe ni au responsable. On ne l'écrit que connecté à un compte
+Google, et chaque note n'est relue (journal « 📝 ملاحظاتي » dans « 📈 مساري », export CSV) que par le compte qui
+l'a enregistrée : réserver un nom libre ne donne pas accès aux notes que d'autres y auraient laissées (`sunan/notes.py`).
 
 ### ⏰ التذكير اليومي (Rappel quotidien)
 

@@ -15,7 +15,7 @@ import pandas as pd
 from .auth import ACCOUNT_COLUMN
 from .goals import GOALS_COLUMN
 from .groups import GROUP_COLUMN, normalize_group_code
-from .notes import NOTE_COLUMN, normalize_note
+from .notes import NOTE_COLUMN, normalize_note, own_note
 from .scoring import FORMULA_VERSION, Inputs, Scores, normalize_user_name
 
 SHEET_KEY = "1uXX-R40l8JQrPX8lcAxWbzxeeSs8Q5zaMF_DZ-R8TmE"
@@ -198,18 +198,23 @@ def _csv_safe(value):
     return value
 
 
-def history_csv(user_df, lang="ar", include_notes=False):
+def history_csv(user_df, lang="ar", notes_account=""):
     """Octets CSV (UTF-8 avec BOM, pour Excel) des mesures d'une personne, de la plus ancienne à la plus récente.
 
     En anglais (`lang="en"`), les en-têtes, le diagnostic et le focus sont traduits ; le reste est inchangé.
-    Les notes du jour ne sont exportées que pour le propriétaire du nom (`include_notes`).
+    Les notes du jour ne sont exportées que si `notes_account` est donné, et seulement celles que ce compte
+    a enregistrées (les autres lignes ont une note vide).
     """
     from .i18n import tr
 
     en = lang == "en"
     cols = [(c, EXPORT_LABELS_EN[c] if en else label) for c, label in EXPORT_COLUMNS
-            if c in user_df.columns and (include_notes or c != NOTE_COLUMN)]
+            if c in user_df.columns and (notes_account or c != NOTE_COLUMN)]
     out = user_df.sort_values("Date", na_position="first", kind="stable")[[c for c, _ in cols]].copy()
+    if NOTE_COLUMN in out:
+        mine = user_df.loc[out.index, ACCOUNT_COLUMN].map(lambda a: own_note(a, notes_account)) \
+            if ACCOUNT_COLUMN in user_df else False
+        out[NOTE_COLUMN] = out[NOTE_COLUMN].where(mine, "")
     if "Date" in out:
         out["Date"] = pd.to_datetime(out["Date"], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
     if en:

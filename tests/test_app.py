@@ -741,6 +741,29 @@ def test_note_is_saved_and_only_the_owner_reads_it(fake_sheet, monkeypatch):
     assert not any("ملاحظاتي" in e.label for e in other.expander)
 
 
+def test_anonymous_cannot_write_a_note_and_claiming_a_name_reveals_no_note(fake_sheet, monkeypatch):
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    # Ancienne ligne anonyme avec une note (écrite avant ce correctif, ou directement dans la feuille)
+    row = _owned_row("حر", "2026-01-05", "")
+    row[storage.ALL_COLUMNS.index("Note")] = "سرّ قديم"
+    fake_sheet.rows.append(row)
+
+    anon = _auth_app(monkeypatch, None).run()
+    anon.sidebar.text_input[0].set_value("حر").run()
+    _click(anon, "تحليل")
+    assert not anon.text_area                                   # pas de note sans compte
+    assert any("ادخل بحساب Google لتكتب ملاحظة" in c.value for c in anon.main.caption)
+
+    # Un compte réserve ce nom libre en enregistrant : il ne voit pas la note anonyme
+    at = _auth_app(monkeypatch, "eve@example.com").run()
+    at.sidebar.text_input[0].set_value("حر").run()
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception and not at.error
+    assert not any("سرّ قديم" in m.value for m in at.main.markdown)
+    assert not any('class="note-item"' in m.value for m in at.main.markdown)
+
+
 def test_no_note_field_without_google_sign_in_configured(fake_sheet):
     at = _app().run()
     at.sidebar.text_input[0].set_value("سيدي").run()
