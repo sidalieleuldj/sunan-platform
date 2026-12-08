@@ -22,6 +22,12 @@ GREY = (0x6b, 0x6b, 0x6b)
 TEXT = (0x1a, 0x1a, 0x1a)
 
 
+def _month_ar(stats):
+    """Nom arabe du mois : le rapport reste en arabe quelle que soit la langue de l'interface."""
+    from .monthly import MONTH_NAMES
+    return f"{MONTH_NAMES[stats.month - 1]} {stats.year}"
+
+
 def _strip_emoji(text):
     """La police n'a pas d'emoji : on les retire des libellés repris de l'app."""
     return "".join(ch for ch in text if ord(ch) < 0x2190 or 0x0600 <= ord(ch) <= 0x06FF
@@ -281,7 +287,7 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
     # Bilan du mois (jours enregistrés), comparé au mois précédent
     if monthly is not None and monthly.current.days_saved:
         cur, prev = monthly.current, monthly.previous
-        r.heading(f"حصيلة {cur.label}" + (f" (مقارنة بـ{prev.label})" if prev.days_saved else ""))
+        r.heading(f"حصيلة {_month_ar(cur)}" + (f" (مقارنة بـ{_month_ar(prev)})" if prev.days_saved else ""))
         r.row("الأيام المحفوظة", f"{cur.days_saved} / {cur.days_elapsed} · {round(100 * cur.rate)}%", bold_value=True,
               value_width=60)
         for col, label in INDICATORS:

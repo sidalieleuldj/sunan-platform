@@ -9,6 +9,8 @@ Seuls les jours enregistrés comptent : l'analyse du jour compte une fois sauveg
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .i18n import tr
+
 
 @dataclass(frozen=True)
 class Badge:
@@ -20,7 +22,7 @@ class Badge:
 
     @property
     def label(self):
-        return f"{self.icon} {self.name}"
+        return f"{self.icon} {tr(self.name)}"
 
 
 STREAK_BADGES = (
