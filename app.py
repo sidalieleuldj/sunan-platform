@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, report, storage
+from sunan import auth, privacy, report, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
 )
@@ -32,10 +32,13 @@ st.markdown(f"""
     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
 
     html, body, [class*="css"] {{ font-family: 'Cairo', sans-serif; text-align: right; }}
-    .stMarkdown, p, h1, h2, h3, h4, label, .stAlert {{ text-align: right !important; direction: rtl !important; }}
+    .stMarkdown, p, h1, h2, h3, h4, label, .stAlert, ul, ol, li {{ text-align: right !important; direction: rtl !important; }}
 
     /* Fond doré translucide : lisible en clair comme en sombre, le texte garde la couleur du thème */
     .challenge-box {{ background-color: rgba(201, 164, 76, 0.16); border-radius: 15px; padding: 20px; border: 1px solid #c9a44c; margin-top: 20px; margin-bottom: 20px; }}
+
+    /* Résumé anglais de la page de confidentialité : de gauche à droite */
+    .st-key-privacy_en .stMarkdown, .st-key-privacy_en p, .st-key-privacy_en h2, .st-key-privacy_en ul, .st-key-privacy_en li {{ direction: ltr !important; text-align: left !important; }}
 
     /* Cycle de vie */
     .cycle-bar {{ width: 100%; height: 20px; background-color: rgba(128, 128, 128, 0.25); border-radius: 10px; margin-top: 10px; overflow: hidden; }}
@@ -111,6 +114,16 @@ def spread_labels(points, min_gap):
     if overflow > 0:
         ys = [y - overflow for y in ys]
     return [(y, label) for y, (_, label) in zip(ys, ordered)]
+
+# Page « الخصوصية والشروط » (?page=privacy) : publique, sans connexion ni lecture de la feuille.
+# Son adresse est donnée à Google (écran de consentement OAuth) pour publier la connexion.
+if privacy.is_privacy_request(st.query_params):
+    st.markdown(privacy.arabic_text(privacy.contact_from(st.secrets)))
+    st.divider()
+    with st.container(key="privacy_en"):  # résumé anglais, de gauche à droite (voir CSS)
+        st.markdown(privacy.english_text(privacy.contact_from(st.secrets)))
+    st.markdown(f"[↩️ العودة إلى التطبيق]({privacy.app_base_url(st.secrets) or './'})")
+    st.stop()
 
 df_all, history_error = load_history_data()
 
@@ -197,6 +210,7 @@ with st.sidebar:
         team = st.checkbox("عمل جماعي")
 
     calc_btn = st.button("🚀 تحليل الوعي الحضاري")
+    st.caption(f"[🔒 الخصوصية والشروط]({privacy.page_url(st.secrets)})")
 
 inputs = Inputs(
     idea_focus=idea_focus, accumulation=acc.score, days_recorded=acc.total_days,

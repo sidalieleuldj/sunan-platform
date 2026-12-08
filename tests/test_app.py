@@ -7,7 +7,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from sunan import storage
+from sunan import auth, storage
 from sunan.scoring import DAILY_SUNNA_BONUS, daily_sunna_for
 from tests.test_storage import FakeSheet
 
@@ -401,3 +401,26 @@ def test_failed_read_drops_the_cached_connection(fake_sheet, monkeypatch):
     at.run()
     assert not at.exception and not any("Invalid JWT" in e.value for e in at.error)
     assert fake_sheet.opened["count"] == 2   # nouvelle connexion ouverte
+
+
+def test_privacy_page_is_public_and_does_not_read_the_sheet(monkeypatch):
+    def must_not_open(*a, **k):
+        raise AssertionError("la page de confidentialité ne doit pas lire la feuille")
+    monkeypatch.setattr(storage, "open_sheet", must_not_open)
+    at = _app(with_secrets=False)
+    at.query_params["page"] = "privacy"
+    at.run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "الخصوصية وشروط الاستخدام" in text and "Privacy policy" in text
+    assert not at.sidebar.text_input  # pas d'application derrière
+
+
+def test_sidebar_links_to_privacy_page(fake_sheet, monkeypatch):
+    monkeypatch.setattr(auth, "current_account", lambda: None)
+    at = _app()
+    at.secrets["auth"] = AUTH_SECRETS
+    at.run()
+    links = [c.value for c in at.sidebar.caption if "الخصوصية" in c.value]
+    base = AUTH_SECRETS["redirect_uri"].removesuffix("/oauth2callback")
+    assert links and f"({base}/?page=privacy)" in links[0]
