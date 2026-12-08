@@ -205,3 +205,18 @@ def test_history_csv_in_english():
     assert list(back.columns) == ["Date", "Effectiveness", "Diagnosis", "Focus", "Sunna done"]
     assert back.loc[0, "Date"] == "2026-12-08" and back.loc[0, "Focus"] == "World of ideas"
     assert not _ARABIC.search(back.loc[0, "Diagnosis"])
+
+
+def test_report_goals_section_in_both_languages():
+    from sunan.goals import Goals, goal_progress
+    hist = _history(10)
+    items = goal_progress(hist, Goals(eff=40, coh=90, days=5), DAY)
+    i = Inputs()
+    s = compute_scores(i)
+    ar, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0, None, goals=items))
+    assert "أهدافي" in ar and "44 / 40" in ar and "60 / 90" in ar and "6 / 5" in ar   # 7 derniers jours : 41..46
+    en, _ = _text(build_report("Sidi", DAY, i, s, ACC, 0, None, goals=items, lang="en"))
+    assert "My goals (last 7 days)" in en and "Effectiveness — reached" in en and "2 of 3 reached." in en
+    assert not _ARABIC.search(en)
+    omitted, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0, None, goals=[]))
+    assert "أهدافي" not in omitted

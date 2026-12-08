@@ -79,6 +79,14 @@ En tête de l'onglet « 📈 مساري » : le mois en cours comparé au mois p
 cours est partiel), moyenne de chaque indicateur avec son écart, plus longue série du mois, sunnas accomplies
 et indicateur le plus amélioré. La même synthèse figure dans le rapport PDF (`sunan/monthly.py`).
 
+### 🎯 الأهداف الشخصية (Objectifs personnels)
+
+Dans la barre latérale, « 🎯 أهدافي » fixe une cible par indicateur (0 = aucune, par pas de 5) et un nombre de
+jours enregistrés par semaine. L'onglet « 📈 مساري » montre la progression sur les 7 derniers jours : moyenne des
+mesures enregistrées pour chaque indicateur, nombre de jours enregistrés, ✅ pour chaque objectif atteint. Les
+objectifs sont enregistrés avec la prochaine mesure (colonne `Goals`, ex. `eff=60;def=0;coh=70;days=5`) et repris
+de la dernière mesure du même nom ; le rapport PDF les reprend (`sunan/goals.py`).
+
 ### ⏰ التذكير اليومي (Rappel quotidien)
 
 - **Bandeau du jour** (au-dessus des onglets) : tant que la mesure du jour n'est pas enregistrée, il rappelle

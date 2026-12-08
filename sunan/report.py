@@ -250,7 +250,7 @@ class _Report:
 
 
 def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None, badges=None,
-                 monthly=None, lang="ar"):
+                 monthly=None, lang="ar", goals=None):
     """Construit le rapport PDF et retourne ses octets.
 
     - `inputs`, `scores` : la mesure analysée ;
@@ -258,7 +258,8 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
     - `trend` : scoring.daily_trend(...) de l'utilisateur, ou None / vide si pas d'historique ;
     - `badges` : badges.BadgeStatus (jours enregistrés), ou None pour omettre la section ;
     - `monthly` : monthly.MonthlyReview, ou None pour omettre le bilan du mois ;
-    - `lang` : « ar » (de droite à gauche) ou « en ».
+    - `lang` : « ar » (de droite à gauche) ou « en » ;
+    - `goals` : goals.goal_progress(...) (objectifs fixés), ou None / vide pour omettre la section.
     """
     day = day or date.today()
     r = _Report(lang)
@@ -306,6 +307,17 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
                       f"Today's sunna: {_strip_emoji(r.tr(sunna.text))} — {done} (strengthens {indicator})"))
         if inputs.daily_done:
             r.row(t(f"مكافأة {indicator}", f"{indicator} bonus"), f"+{DAILY_SUNNA_BONUS}")
+
+    # Objectifs personnels (7 derniers jours)
+    if goals:
+        r.heading(t("أهدافي (آخر 7 أيام)", "My goals (last 7 days)"))
+        for item in goals:
+            label = t("أيام الحفظ", "Days saved") if item.key == "days" else r.tr(item.label)
+            current = "—" if item.current is None else f"{round(item.current)}"
+            done = t(" — تحقق", " — reached") if item.reached else ""
+            r.row(label + done, f"{current} / {item.target}", bold_value=item.reached)
+        reached = sum(i.reached for i in goals)
+        r.paragraph(t(f"تحقق {reached} من {len(goals)}.", f"{reached} of {len(goals)} reached."), size=10, color=GREY)
 
     # Badges d'assiduité (jours enregistrés seulement)
     if badges is not None:

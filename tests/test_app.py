@@ -679,3 +679,43 @@ def test_switching_language_keeps_the_answers(fake_sheet):
     assert at.sidebar.checkbox(key="team").value
     assert at.sidebar.select_slider(key="idea_focus").value == "عالم الأفكار"
     assert at.sidebar.text_input[0].value == "سيدي"
+
+
+def test_goals_are_set_saved_and_shown(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    # « سيدي » n'a pas encore d'objectifs : invitation à en fixer
+    assert any("حدّد أهدافك" in c.value for c in at.main.caption)
+    at.sidebar.slider(key="goal_Score_Eff_سيدي").set_value(40)
+    at.sidebar.slider(key="goal_days_سيدي").set_value(5).run()
+    assert not at.exception
+    assert any("تُحفظ مع قياسك القادم" in c.value for c in at.main.caption)
+    texts = [p.proto.text for p in at.get("progress")]
+    assert any("الفعالية" in t and "/ 40" in t for t in texts)
+    assert any("1/5" in t or "0/5" in t for t in texts)   # jours enregistrés sur 7
+
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception and not at.error
+    saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
+    assert saved["Goals"] == "eff=40;def=0;coh=0;days=5"
+
+    # Nouvelle session : objectifs repris de la dernière mesure, plus rien en attente
+    at2 = _app().run()
+    at2.sidebar.text_input[0].set_value("سيدي").run()
+    assert at2.sidebar.slider(key="goal_Score_Eff_سيدي").value == 40
+    assert at2.sidebar.slider(key="goal_days_سيدي").value == 5
+    assert not any("تُحفظ مع قياسك القادم" in c.value for c in at2.main.caption)
+    assert any("1/5" in p.proto.text for p in at2.get("progress"))
+
+
+def test_goal_card_is_up_to_date_right_after_saving(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("جديد").run()
+    at.sidebar.slider(key="goal_days_جديد").set_value(1).run()
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception and not at.error
+    # Même exécution que la sauvegarde : le jour enregistré compte, plus rien en attente
+    assert any("1/1" in p.proto.text for p in at.get("progress"))
+    assert not any("تُحفظ مع قياسك القادم" in c.value for c in at.main.caption)
