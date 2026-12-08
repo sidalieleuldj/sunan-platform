@@ -669,6 +669,18 @@ def test_language_switch_back_to_arabic(fake_sheet):
     assert "lang" not in at.query_params
 
 
+def test_sidebar_is_on_the_right_in_arabic_only(fake_sheet):
+    """En arabe, la barre latérale passe à droite (CSS) ; en anglais, elle reste à gauche."""
+    def styles(at):
+        return " ".join(m.value for m in at.markdown if "<style>" in m.value)
+
+    at = _app().run()
+    assert "flex-direction: row-reverse" in styles(at)
+    at.sidebar.radio[0].set_value("en").run()
+    assert not at.exception
+    assert "flex-direction: row-reverse" not in styles(at)
+
+
 def test_switching_language_keeps_the_answers(fake_sheet):
     at = _app().run()
     at.sidebar.text_input[0].set_value("سيدي")
