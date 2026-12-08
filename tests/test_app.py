@@ -484,3 +484,28 @@ def test_badges_shown_and_announced_when_saving_wins_one(fake_sheet):
 def test_no_badge_hint_for_the_default_name(fake_sheet):
     at = _app().run()
     assert not any("احفظ قياسك اليوم لتنال" in c.value for c in at.sidebar.caption)
+
+
+def test_group_weekly_challenge_progress_and_completion(fake_sheet):
+    today = date.today()
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    for days_ago in range(1, 6):          # علي : 5 jours sur 7 -> objectif atteint
+        fake_sheet.rows.append(_group_row("علي", (today - timedelta(days=days_ago)).strftime("%Y-%m-%d"), "nour"))
+    fake_sheet.rows.append(_group_row("مريم", (today - timedelta(days=1)).strftime("%Y-%m-%d"), "nour"))
+
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("علي").run()
+    [t for t in at.sidebar.text_input if "المجموعة" in t.label][0].set_value("nour").run()
+    assert not at.exception
+    assert any("هدف المجموعة هذا الأسبوع" in m.value for m in at.main.markdown)
+    progress = [p.proto.text for p in at.main.get("progress")]
+    assert "⁦6/10⁩ يوماً · بلغه ⁦1/2⁩ من الأعضاء" in progress
+    assert not any("بلغت المجموعة" in s.value for s in at.success)
+
+    for days_ago in range(2, 6):          # مريم atteint aussi 5 jours
+        fake_sheet.rows.append(_group_row("مريم", (today - timedelta(days=days_ago)).strftime("%Y-%m-%d"), "nour"))
+    st.cache_resource.clear()
+    at2 = _app().run()
+    at2.sidebar.text_input[0].set_value("علي").run()
+    [t for t in at2.sidebar.text_input if "المجموعة" in t.label][0].set_value("nour").run()
+    assert any("بلغت المجموعة هدف الأسبوع" in s.value for s in at2.success)

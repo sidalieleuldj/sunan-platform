@@ -54,6 +54,8 @@ def test_group_summary_regularity_without_scores():
     assert s.averages is None                         # 2 membres : pas de moyennes
     assert not any("Score" in c for c in s.members.columns)
     assert s.accumulation == round((10 * (0.5 * 3 / 7 + 0.5 * 3 / 7) + 10 * (0.5 / 7 + 0.5 / 7)) / 2, 1)
+    # Défi de la semaine : 5 jours par membre -> a 3, b 1 sur 10
+    assert (s.challenge.done, s.challenge.target, s.challenge.members_done) == (4, 10, 0)
 
 
 def test_group_averages_once_enough_members():
@@ -67,3 +69,13 @@ def test_no_group_or_unknown_group():
     assert group_summary(df, "", TODAY) is None
     assert group_summary(df, "inconnu", TODAY) is None
     assert group_summary(pd.DataFrame(), "nour", TODAY) is None
+
+
+def test_group_challenge_caps_each_member_share():
+    from sunan.groups import group_challenge
+    c = group_challenge([7, 2, 5])
+    assert (c.done, c.target, c.members_done, c.members) == (5 + 2 + 5, 15, 2, 3)
+    assert not c.complete and round(c.progress, 2) == 0.8
+    assert group_challenge([5, 6]).complete
+    empty = group_challenge([])
+    assert empty.progress == 0 and not empty.complete

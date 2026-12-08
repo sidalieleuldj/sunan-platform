@@ -36,6 +36,40 @@ def current_groups(df):
     return last.map(normalize_group_code)
 
 
+# Défi de groupe : chaque membre enregistre au moins ce nombre de jours sur les 7 derniers.
+# La part de chacun est plafonnée : un membre très assidu ne peut pas « porter » le groupe seul.
+CHALLENGE_DAYS = 5
+
+
+@dataclass(frozen=True)
+class GroupChallenge:
+    goal_per_member: int   # jours à enregistrer par membre sur 7 jours
+    done: int              # jours comptés pour le groupe (plafonnés par membre)
+    target: int            # membres × objectif
+    members_done: int      # membres ayant atteint l'objectif
+    members: int
+
+    @property
+    def progress(self):
+        return self.done / self.target if self.target else 0.0
+
+    @property
+    def complete(self):
+        return self.target > 0 and self.done >= self.target
+
+
+def group_challenge(days_7_per_member, goal=CHALLENGE_DAYS):
+    """Défi de la semaine à partir des jours actifs (sur 7) de chaque membre."""
+    counts = list(days_7_per_member)
+    return GroupChallenge(
+        goal_per_member=goal,
+        done=sum(min(d, goal) for d in counts),
+        target=goal * len(counts),
+        members_done=sum(1 for d in counts if d >= goal),
+        members=len(counts),
+    )
+
+
 @dataclass(frozen=True)
 class GroupSummary:
     code: str
@@ -44,6 +78,7 @@ class GroupSummary:
     challenges_7: int            # défis du jour accomplis par le groupe sur 7 jours
     accumulation: float          # moyenne des accumulations des membres, 0-10
     averages: dict | None        # moyenne récente du groupe par indicateur, None si trop peu de membres
+    challenge: GroupChallenge = None  # défi de la semaine (jours enregistrés par membre)
 
 
 def _regularity(days, today):
@@ -74,7 +109,7 @@ def group_summary(df, code, today=None, recent_n=5):
     if not names:
         return None
 
-    rows, accs = [], []
+    rows, accs, days_7_all = [], [], []
     challenges = active = 0
     for name in names:
         person = df[df["Name"] == name]
@@ -84,6 +119,7 @@ def group_summary(df, code, today=None, recent_n=5):
         done = weekly_challenges(person, today)
         accs.append(10 * (0.5 * days_7 / 7 + 0.5 * min(streak, 7) / 7))  # cf. measure_accumulation
         challenges += done
+        days_7_all.append(days_7)
         active += saved_today
         rows.append([name, "✅" if saved_today else "—", f"{days_7}/7", streak, f"{done}/7"])
 
@@ -100,4 +136,5 @@ def group_summary(df, code, today=None, recent_n=5):
     return GroupSummary(
         code=code, members=members, active_today=active, challenges_7=challenges,
         accumulation=round(sum(accs) / len(accs), 1), averages=averages,
+        challenge=group_challenge(days_7_all),
     )

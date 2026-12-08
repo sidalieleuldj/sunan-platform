@@ -495,6 +495,15 @@ if not history_error:
         g3.metric("🧱 تراكمية المجموعة", f"\u2066{summary.accumulation:g} / 10\u2069")
         g4.metric("🏅 تحديات الأسبوع", summary.challenges_7)
 
+        ch = summary.challenge
+        st.markdown(f"**🎯 هدف المجموعة هذا الأسبوع:** أن يحفظ كل عضو قياسه {ch.goal_per_member} أيام من آخر 7 أيام")
+        st.progress(min(ch.progress, 1.0),
+                    text=f"\u2066{ch.done}/{ch.target}\u2069 يوماً · بلغه \u2066{ch.members_done}/{ch.members}\u2069 من الأعضاء")
+        if ch.complete:
+            st.success("🎉 بلغت المجموعة هدف الأسبوع: بارك الله في ثباتكم!")
+        else:
+            st.caption(f"يُحتسب لكل عضو {ch.goal_per_member} أيام على الأكثر: يتحقق الهدف حين يثبت الجميع، لا بجهد عضو واحد.")
+
         if summary.averages:
             st.markdown("**متوسط المجموعة** (آخر 5 قياسات لكل عضو، مقارنة بالجيل الرقمي)")
             cols = st.columns(len(INDICATORS))
