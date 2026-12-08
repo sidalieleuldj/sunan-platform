@@ -719,3 +719,30 @@ def test_goal_card_is_up_to_date_right_after_saving(fake_sheet):
     # Même exécution que la sauvegarde : le jour enregistré compte, plus rien en attente
     assert any("1/1" in p.proto.text for p in at.get("progress"))
     assert not any("تُحفظ مع قياسك القادم" in c.value for c in at.main.caption)
+
+
+def test_note_is_saved_and_only_the_owner_reads_it(fake_sheet, monkeypatch):
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    at = _auth_app(monkeypatch, "ali@example.com").run()
+    at.sidebar.text_input[0].set_value("علي").run()
+    _click(at, "تحليل")
+    at.text_area(key=f"note_{date.today().isoformat()}").input("ساعدني <b>الورد</b> الصباحي").run()
+    _click(at, "حفظ")
+    assert not at.exception and not at.error
+    assert dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))["Note"] == "ساعدني <b>الورد</b> الصباحي"
+    # Journal du propriétaire, texte échappé (pas de HTML interprété)
+    journal = [m.value for m in at.main.markdown if 'class="note-item"' in m.value]
+    assert journal and "&lt;b&gt;الورد&lt;/b&gt;" in journal[0]
+
+    # Quelqu'un d'autre (anonyme) qui tape le nom ne voit ni le journal ni la note
+    other = _auth_app(monkeypatch, None).run()
+    other.sidebar.text_input[0].set_value("علي").run()
+    assert not any('class="note-item"' in m.value for m in other.main.markdown)
+    assert not any("ملاحظاتي" in e.label for e in other.expander)
+
+
+def test_no_note_field_without_google_sign_in_configured(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    _click(at, "تحليل")
+    assert not at.text_area

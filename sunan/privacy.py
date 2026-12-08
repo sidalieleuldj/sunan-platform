@@ -40,6 +40,7 @@ def arabic_text(contact=""):
 - **الاسم** الذي تكتبه (يمكنك استعمال اسم مستعار).
 - **إجاباتك** على المعايير، و**نتائجك** وتشخيصها، والتاريخ والوقت.
 - **رمز المجموعة** إن كتبته، و**أهدافك** إن حددتها.
+- **ملاحظة اليوم** إن كتبتها: لا تظهر في المجموعة ولا للمشرف، ولا يعيد قراءتها في التطبيق إلا حساب Google صاحب الاسم.
 - إن دخلت بحساب Google: **بصمة مشفّرة** لبريدك الإلكتروني (لا نحفظ البريد نفسه ولا اسمك في Google ولا صورتك).
 
 التحليل دون حفظ، وتقرير PDF، لا يُحفظ منهما شيء.
@@ -84,7 +85,8 @@ def english_text(contact=""):
 *Last updated: {UPDATED}*
 
 **What we store.** Only when you press "save": the name you type (a nickname is fine), your answers,
-scores and diagnosis, the date and time, the optional group code and goals, and, if you signed in with Google,
+scores and diagnosis, the date and time, the optional group code, goals and daily note (never shown to the group
+or its leader, and readable in the app only by the Google account that owns the name), and, if you signed in with Google,
 a one-way hash of your email address. We do not store your email address, Google name or picture.
 Analyses that are not saved and PDF reports are not stored.
 

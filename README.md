@@ -87,6 +87,14 @@ mesures enregistrées pour chaque indicateur, nombre de jours enregistrés, ✅ 
 objectifs sont enregistrés avec la prochaine mesure (colonne `Goals`, ex. `eff=60;def=0;coh=70;days=5`) et repris
 de la dernière mesure du même nom ; le rapport PDF les reprend (`sunan/goals.py`).
 
+### 📝 ملاحظة اليوم (Note du jour)
+
+Après une analyse, un champ « 📝 ملاحظة اليوم » (280 caractères au plus) permet d'écrire une courte réflexion :
+ce qui a aidé, ce qui a freiné. Elle est enregistrée avec la mesure (colonne `Note`) et reprise dans le rapport PDF.
+Elle est **privée** : jamais affichée dans le groupe ni au responsable, et relue (journal « 📝 ملاحظاتي » dans
+« 📈 مساري », export CSV) seulement par le compte Google qui possède le nom, car un nom libre peut être tapé par
+n'importe qui. Le champ n'apparaît donc que si la connexion Google est configurée (`sunan/notes.py`).
+
 ### ⏰ التذكير اليومي (Rappel quotidien)
 
 - **Bandeau du jour** (au-dessus des onglets) : tant que la mesure du jour n'est pas enregistrée, il rappelle

@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, badges, goals, history, i18n, monthly, privacy, reminder, report, storage
+from sunan import auth, badges, goals, history, i18n, monthly, notes, privacy, reminder, report, storage
 from sunan.i18n import T, tr
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, daily_participation, group_summary,
@@ -107,6 +107,9 @@ st.markdown(f"""
     .challenge-box {{ background: linear-gradient(135deg, rgba(212,173,85,0.22), rgba(212,173,85,0.06));
         border-radius: 20px; padding: 20px 22px; border: 1px solid rgba(212,173,85,0.6); margin: 8px 0 16px; }}
     .challenge-box h3 {{ margin-top: 0; }}
+    .note-item {{ background: rgba(128,128,128,0.08); border-radius: 12px; padding: 8px 12px; margin-top: 8px;
+                  white-space: pre-wrap; unicode-bidi: plaintext; text-align: start !important; }}
+    .note-item .when {{ display: block; opacity: 0.7; font-size: 0.85em; }}
     .task-item {{ background: rgba(128,128,128,0.08); border-radius: 12px; padding: 8px 12px; margin-top: 8px; }}
 
     /* Résumé anglais de la page de confidentialité : de gauche à droite */
@@ -398,6 +401,17 @@ def show_goals(items, pending):
             st.caption(T("✏️ أهداف جديدة: تُحفظ مع قياسك القادم.", "✏️ New goals: saved with your next measurement."))
 
 
+def show_notes(entries):
+    """Journal des notes du jour (les plus récentes d'abord), visible du seul compte propriétaire du nom."""
+    with st.expander(T("📝 ملاحظاتي", "📝 My notes") + f" (\u2066{len(entries)}\u2069)"):
+        if not entries:
+            st.caption(T("لا ملاحظات بعد: اكتب ملاحظة اليوم قبل حفظ قياسك.",
+                         "No notes yet: write today's note before saving your measurement."))
+        for day, text in entries:
+            st.markdown(f'<div class="note-item"><span class="when">📅 \u2066{day.isoformat()}\u2069</span>'
+                        f'{html.escape(text)}</div>', unsafe_allow_html=True)
+
+
 def show_welcome():
     """Avant la première analyse : les trois étapes, en cartes."""
     st.markdown(T("### 👋 ابدأ في ثلاث خطوات", "### 👋 Get started in three steps"))
@@ -466,6 +480,8 @@ with st.sidebar:
     # Un nom enregistré par un compte n'est accessible qu'à ce compte
     owner = auth.name_owner(df_all, clean_user_name)
     name_locked = owner not in ("", my_id)
+    # Notes du jour relues seulement par le compte qui possède le nom (un nom libre peut être tapé par tous)
+    notes_visible = bool(my_id) and owner == my_id
     if name_locked:
         st.warning(T("🔒 هذا الاسم محمي بحساب Google: سجّل الدخول بصاحبه أو اختر اسماً آخر.",
                      "🔒 This name is protected by a Google account: sign in with it or choose another name."))
@@ -662,6 +678,23 @@ with tab_today:
                               height=300, margin=dict(l=80, r=80, t=30, b=30))
             st.plotly_chart(fig, width="stretch")
 
+            # Note du jour : privée, relue seulement par le compte propriétaire du nom (voir sunan/notes.py)
+            note_text = ""
+            if auth_on:
+                note_text = notes.normalize_note(st.text_area(
+                    T("📝 ملاحظة اليوم (اختياري)", "📝 Today's note (optional)"), key=f"note_{today.isoformat()}",
+                    max_chars=notes.MAX_NOTE_LENGTH, height=90,
+                    placeholder=T("ما الذي ساعدك اليوم؟ وما الذي عطّلك؟", "What helped you today? What held you back?")))
+                if notes_visible:
+                    st.caption(T("🔒 تُحفظ مع قياسك ولا يراها غيرك: تجدها في « 📈 مساري ».",
+                                 "🔒 Saved with your measurement, seen by nobody else: find it in “📈 My path”."))
+                elif account:
+                    st.caption(T("🔒 تُحفظ مع قياسك ولا يراها غيرك: تجدها في « 📈 مساري » بعد الحفظ.",
+                                 "🔒 Saved with your measurement, seen by nobody else: find it in “📈 My path” after saving."))
+                else:
+                    st.caption(T("🔒 لا تظهر في المجموعة. لتعيد قراءتها لاحقاً، ادخل بحساب Google قبل الحفظ.",
+                                 "🔒 Not shown to your group. To read it again later, sign in with Google before saving."))
+
             # Rapport PDF généré seulement au clic (fonction passée à `data`) : rien n'est calculé sinon
             report_history = user_history
             report_lang = i18n.lang()   # le rapport est construit hors du fil de la session : langue figée ici
@@ -676,6 +709,7 @@ with tab_today:
                     monthly=monthly.monthly_review(report_history, res.get("date", today)),
                     lang=report_lang,
                     goals=goals.goal_progress(report_history, my_goals, res.get("date", today)),
+                    note=note_text,
                 )
 
             st.download_button(
@@ -709,7 +743,7 @@ with tab_today:
                             # Écrit puis ajoute la ligne au cache partagé, sans relire toute la feuille
                             _history_cache().write(lambda: storage.append_measure(
                                 sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id,
-                                goals=my_goals.encode()))
+                                goals=my_goals.encode(), note=note_text))
                         except Exception as e:
                             st.error(T("فشل الحفظ في الأرشيف", "Saving failed") + f": {type(e).__name__}: {e}")
                         else:
@@ -728,6 +762,8 @@ if saved_now:
     if not history_error:
         user_history = df_all[df_all['Name'] == clean_user_name]
         saved_goals = goals.latest_goals(user_history)
+        owner = auth.name_owner(df_all, clean_user_name)
+        notes_visible = bool(my_id) and owner == my_id
 
 # --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---
 with tab_path:
@@ -739,10 +775,13 @@ with tab_path:
             show_goals(goals.goal_progress(user_history, my_goals, today), pending=my_goals != saved_goals)
         if not name_locked and not user_history.empty:
             show_monthly(monthly.monthly_review(user_history, today))
+        if notes_visible:
+            show_notes(notes.recent_notes(user_history))
         st.subheader(T("📊 موقعك مقارنة بالجيل الرقمي", "📊 Where you stand in the digital generation"))
 
         u_df = user_history.copy()   # vide si le nom est protégé par un autre compte
         csv_lang = i18n.lang()      # export construit hors du fil de la session : langue figée ici
+        csv_notes = notes_visible   # notes exportées seulement pour le compte propriétaire du nom
         my_avg, avg_cohort = compare_to_cohort(df_all, clean_user_name)
         if name_locked:
             my_avg = None
@@ -813,7 +852,7 @@ with tab_path:
                 st.dataframe(table, width="stretch")
             # Export de toutes les mesures de ce nom (les mêmes données que le graphique, sans l'empreinte du compte)
             st.download_button(
-                T("⬇️ تحميل سجلي (CSV)", "⬇️ Download my history (CSV)"), data=lambda: storage.history_csv(u_df, csv_lang),
+                T("⬇️ تحميل سجلي (CSV)", "⬇️ Download my history (CSV)"), data=lambda: storage.history_csv(u_df, csv_lang, include_notes=csv_notes),
                 on_click="ignore",
                 file_name=f"sunan-history-{today.isoformat()}.csv", mime="text/csv",
                 help=T("كل قياساتك المحفوظة بهذا الاسم مع إجاباتك، في ملف يفتحه Excel أو Google Sheets.",

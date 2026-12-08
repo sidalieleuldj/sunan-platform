@@ -250,7 +250,7 @@ class _Report:
 
 
 def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None, badges=None,
-                 monthly=None, lang="ar", goals=None):
+                 monthly=None, lang="ar", goals=None, note=""):
     """Construit le rapport PDF et retourne ses octets.
 
     - `inputs`, `scores` : la mesure analysée ;
@@ -259,7 +259,8 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
     - `badges` : badges.BadgeStatus (jours enregistrés), ou None pour omettre la section ;
     - `monthly` : monthly.MonthlyReview, ou None pour omettre le bilan du mois ;
     - `lang` : « ar » (de droite à gauche) ou « en » ;
-    - `goals` : goals.goal_progress(...) (objectifs fixés), ou None / vide pour omettre la section.
+    - `goals` : goals.goal_progress(...) (objectifs fixés), ou None / vide pour omettre la section ;
+    - `note` : note du jour de la personne, ou "" pour omettre la section.
     """
     day = day or date.today()
     r = _Report(lang)
@@ -307,6 +308,12 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
                       f"Today's sunna: {_strip_emoji(r.tr(sunna.text))} — {done} (strengthens {indicator})"))
         if inputs.daily_done:
             r.row(t(f"مكافأة {indicator}", f"{indicator} bonus"), f"+{DAILY_SUNNA_BONUS}")
+
+    # Note du jour (écrite par la personne elle-même ; émojis retirés, la police n'en a pas)
+    note = _strip_emoji(note or "")
+    if note:
+        r.heading(t("ملاحظة اليوم", "Today's note"))
+        r.paragraph(note)
 
     # Objectifs personnels (7 derniers jours)
     if goals:
