@@ -472,7 +472,7 @@ with st.sidebar:
 
     st.markdown(T("### 🧠 المعايير السننية", "### 🧠 Sunan criteria"))
     idea_focus = st.select_slider(T("💡 محور التركيز (بن نبي)", "💡 Focus (Bennabi)"), options=FOCUS_OPTIONS,
-                                  value="عالم الأشخاص", format_func=tr)
+                                  value="عالم الأشخاص", format_func=tr, key="idea_focus")
     # L'accumulation n'est plus déclarée : elle est mesurée à partir des jours enregistrés.
     acc = measure_accumulation(user_history['Date'] if not user_history.empty else [])
     st.metric(T("🧱 التراكمية (برغوث)", "🧱 Accumulation (Berghout)"), f"\u2066{acc.score:g} / 10\u2069",
@@ -516,15 +516,16 @@ with st.sidebar:
         )
 
     with st.expander(T("⚙️ المعايير الرقمية", "⚙️ Digital criteria"), expanded=False):
-        d_hours = st.slider(T("ساعات التصفح", "Browsing hours"), 0.0, 16.0, 4.0)
-        p_ratio = st.slider(T("نسبة الإنتاج", "Production ratio"), 0.0, 1.0, 0.2)
-        projects = st.number_input(T("مشاريع منجزة", "Completed projects"), 0, 50, 0)
-        quality = st.select_slider(T("جودة المخرج", "Output quality"), [1, 2, 3, 4, 5], value=3)
-        orig = st.number_input(T("بصمة أصلية", "Original posts"), 0, 50, 1)
-        replies = st.number_input(T("ردود", "Replies"), 0, 100, 5)
-        emotion = st.slider(T("الاتزان", "Composure"), 0, 10, 5)
-        align = st.slider(T("وضوح الغاية", "Clarity of purpose"), 0, 10, 5)
-        team = st.checkbox(T("عمل جماعي", "Teamwork"))
+        # Clés fixes : un libellé traduit ne doit pas réinitialiser les réponses quand on change de langue
+        d_hours = st.slider(T("ساعات التصفح", "Browsing hours"), 0.0, 16.0, 4.0, key="d_hours")
+        p_ratio = st.slider(T("نسبة الإنتاج", "Production ratio"), 0.0, 1.0, 0.2, key="p_ratio")
+        projects = st.number_input(T("مشاريع منجزة", "Completed projects"), 0, 50, 0, key="projects")
+        quality = st.select_slider(T("جودة المخرج", "Output quality"), [1, 2, 3, 4, 5], value=3, key="quality")
+        orig = st.number_input(T("بصمة أصلية", "Original posts"), 0, 50, 1, key="orig")
+        replies = st.number_input(T("ردود", "Replies"), 0, 100, 5, key="replies")
+        emotion = st.slider(T("الاتزان", "Composure"), 0, 10, 5, key="emotion")
+        align = st.slider(T("وضوح الغاية", "Clarity of purpose"), 0, 10, 5, key="align")
+        team = st.checkbox(T("عمل جماعي", "Teamwork"), key="team")
 
     calc_btn = st.button(T("🚀 تحليل الوعي الحضاري", "🚀 Analyse my civilizational awareness"), type="primary", width="stretch")
     st.caption(f"[{T('🔒 الخصوصية والشروط', '🔒 Privacy and terms')}]({privacy.page_url(st.secrets)})")

@@ -663,3 +663,19 @@ def test_language_switch_back_to_arabic(fake_sheet):
     assert not at.exception
     assert any("تحليل" in b.label for b in at.sidebar.button)
     assert "lang" not in at.query_params
+
+
+def test_switching_language_keeps_the_answers(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي")
+    at.sidebar.slider(key="d_hours").set_value(9.0)
+    at.sidebar.number_input(key="projects").set_value(7)
+    at.sidebar.checkbox(key="team").check()
+    at.sidebar.select_slider(key="idea_focus").set_value("عالم الأفكار").run()
+    at.sidebar.radio[0].set_value("en").run()
+    assert not at.exception
+    assert at.sidebar.slider(key="d_hours").value == 9.0
+    assert at.sidebar.number_input(key="projects").value == 7
+    assert at.sidebar.checkbox(key="team").value
+    assert at.sidebar.select_slider(key="idea_focus").value == "عالم الأفكار"
+    assert at.sidebar.text_input[0].value == "سيدي"
