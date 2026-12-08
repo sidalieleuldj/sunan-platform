@@ -61,3 +61,19 @@ def test_login_dependencies_are_installed():
     """
     from authlib.integrations import starlette_client  # noqa: F401
     from authlib.integrations.httpx_client import AsyncOAuth2Client  # noqa: F401
+
+
+def test_group_leader_is_first_connected_current_member():
+    import pandas as pd
+    from sunan import auth
+    df = pd.DataFrame([
+        dict(Name="a", Date="2026-12-01", Group="nour", Account=""),      # anonyme : pas responsable
+        dict(Name="b", Date="2026-12-02", Group="Nour", Account="B"),
+        dict(Name="c", Date="2026-12-03", Group="nour", Account="C"),
+        dict(Name="d", Date="2026-11-01", Group="nour", Account="D"),
+        dict(Name="d", Date="2026-12-04", Group="autre", Account="D"),    # d a quitté le groupe
+    ])
+    df["Date"] = pd.to_datetime(df["Date"])
+    assert auth.group_leader(df, "NOUR") == "B"
+    assert auth.group_leader(df[df["Name"] != "b"], "nour") == "C"      # b supprimé : relais
+    assert auth.group_leader(df, "") == "" and auth.group_leader(df, "inconnu") == ""

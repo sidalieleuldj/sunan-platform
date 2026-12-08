@@ -10,7 +10,7 @@ La feuille ne garde pas l'e-mail : seulement une empreinte (colonne `Account`).
 import hashlib
 from dataclasses import dataclass
 
-from .groups import GROUP_COLUMN, normalize_group_code
+from .groups import GROUP_COLUMN, current_groups, normalize_group_code
 
 ACCOUNT_COLUMN = "Account"
 AUTH_REQUIRED_KEYS = ("client_id", "client_secret", "redirect_uri", "cookie_secret", "server_metadata_url")
@@ -88,3 +88,18 @@ def account_group(df, acc_id):
     if row is None or GROUP_COLUMN not in row:
         return ""
     return normalize_group_code(row[GROUP_COLUMN])
+
+
+def group_leader(df, code):
+    """Compte responsable du groupe : le premier compte (par date) ayant enregistré avec ce code,
+    parmi les membres actuels. "" si aucun membre connecté. Si le responsable quitte le groupe ou
+    supprime ses données, le compte suivant prend le relais."""
+    code = normalize_group_code(code)
+    if not code or not _has_accounts(df) or GROUP_COLUMN not in df:
+        return ""
+    groups = current_groups(df)
+    members = set(groups[groups == code].index)
+    rows = df[(df[GROUP_COLUMN].map(normalize_group_code) == code) & (df[ACCOUNT_COLUMN] != "")
+              & df["Name"].isin(members)]
+    rows = _ordered(rows)
+    return rows[ACCOUNT_COLUMN].iloc[0] if not rows.empty else ""

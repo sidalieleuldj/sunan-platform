@@ -51,6 +51,7 @@ def arabic_text(contact=""):
 ### من يرى بياناتك؟
 - **الأسماء غير المحجوزة ليست سرية**: من يكتب الاسم نفسه يرى سجله. سجّل الدخول ليُحجز اسمك لحسابك.
 - **المجموعة**: من يعرف الرمز يرى اسمك وانتظامك، لا درجاتك. المتوسطات لا تظهر قبل 3 أعضاء.
+- **مشرف المجموعة** (أول عضو حفظ بالرمز وهو متصل بحساب Google، ويظهر اسمه للأعضاء): يرى أيضاً عدد الحاضرين كل يوم، وتقدّم هدف الأسابيع الأخيرة، ومن لم يحفظ منذ 3 أيام أو أكثر، دون أي درجة.
 - **المقارنة بالآخرين**: متوسطات مجمّعة دون أسماء.
 - **مسؤول التطبيق** يستطيع الاطلاع على الجدول لصيانته.
 
@@ -92,6 +93,8 @@ you signed in for up to 30 days or until you log out. We request no other access
 
 **Who can see your data.** Names not reserved by a Google account are not private: anyone typing the same
 name sees its history. People who know your group code see your name and regularity, not your scores.
+The group leader (the first member who saved with the code while signed in with Google, named to the group)
+also sees daily attendance, recent weekly goals and who has not saved for 3 days or more, never scores.
 Comparisons with other users use anonymous averages. The app administrator can read the spreadsheet to
 maintain it. We do not sell or share your data and show no ads.
 

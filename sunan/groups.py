@@ -138,3 +138,44 @@ def group_summary(df, code, today=None, recent_n=5):
         accumulation=round(sum(accs) / len(accs), 1), averages=averages,
         challenge=group_challenge(days_7_all),
     )
+
+
+# --- Espace responsable de groupe (participation seulement, jamais de scores) ---
+
+def member_days(df, code, today=None):
+    """{nom: jours enregistrés (<= today)} pour les membres actuels du groupe `code`."""
+    today = today or date.today()
+    code = normalize_group_code(code)
+    groups = current_groups(df)
+    names = sorted(groups[groups == code].index) if code else []
+    return {n: {d.date() for d in df[df["Name"] == n]["Date"].dropna() if d.date() <= today} for n in names}
+
+
+def daily_participation(days_by_member, today=None, days=28):
+    """Nombre de membres ayant enregistré chaque jour, sur les `days` derniers jours (Series date -> n)."""
+    today = today or date.today()
+    span = [today - timedelta(days=k) for k in range(days - 1, -1, -1)]
+    return pd.Series([sum(1 for ds in days_by_member.values() if d in ds) for d in span],
+                     index=pd.to_datetime(span), dtype=int)
+
+
+def weekly_goal_history(days_by_member, today=None, weeks=4, goal=CHALLENGE_DAYS):
+    """[(fin de semaine, GroupChallenge)] pour les `weeks` dernières périodes de 7 jours, la plus récente en dernier."""
+    today = today or date.today()
+    out = []
+    for w in range(weeks - 1, -1, -1):
+        end = today - timedelta(days=7 * w)
+        counts = [sum(1 for d in ds if 0 <= (end - d).days < 7) for ds in days_by_member.values()]
+        out.append((end, group_challenge(counts, goal)))
+    return out
+
+
+def members_to_encourage(days_by_member, today=None, min_days=3):
+    """[(nom, jours depuis la dernière mesure)] pour les membres absents depuis au moins `min_days` jours."""
+    today = today or date.today()
+    out = []
+    for name, ds in days_by_member.items():
+        since = (today - max(ds)).days if ds else None
+        if since is not None and since >= min_days:
+            out.append((name, since))
+    return sorted(out, key=lambda x: (-x[1], x[0]))

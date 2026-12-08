@@ -79,3 +79,24 @@ def test_group_challenge_caps_each_member_share():
     assert group_challenge([5, 6]).complete
     empty = group_challenge([])
     assert empty.progress == 0 and not empty.complete
+
+
+def test_leader_dashboard_helpers():
+    from datetime import timedelta
+    from sunan.groups import daily_participation, member_days, members_to_encourage, weekly_goal_history
+    df = _df([
+        ("a", "2026-12-08", "nour", 50, "False"),
+        ("a", "2026-12-07", "nour", 50, "False"),
+        ("b", "2026-12-04", "nour", 50, "False"),
+        ("c", "2026-11-20", "nour", 50, "False"),
+        ("c", "2026-12-09", "nour", 50, "False"),   # futur : ignoré
+        ("x", "2026-12-08", "autre", 50, "False"),
+    ])
+    days = member_days(df, "Nour", TODAY)
+    assert sorted(days) == ["a", "b", "c"]
+    part = daily_participation(days, TODAY, days=7)
+    assert len(part) == 7 and part.iloc[-1] == 1 and part.iloc[-2] == 1 and part.iloc[-5] == 1
+    assert members_to_encourage(days, TODAY) == [("c", 18), ("b", 4)]
+    hist = weekly_goal_history(days, TODAY, weeks=4)
+    assert [end for end, _ in hist] == [TODAY - timedelta(days=7 * w) for w in (3, 2, 1, 0)]
+    assert hist[-1][1].done == 3 and hist[-1][1].target == 15     # a 2, b 1, c 0
