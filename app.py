@@ -176,7 +176,8 @@ if calc_btn:
         st.toast('جاري حساب معادلة الزمن...', icon='⏳')
         time.sleep(0.5)
         # On garde les réponses avec les scores : c'est ce qui sera sauvegardé.
-        st.session_state['res'] = {"inputs": inputs, "scores": compute_scores(inputs)}
+        # La date de l'analyse est gardée : la sunna du jour et l'accumulation n'y valent que ce jour-là.
+        st.session_state['res'] = {"inputs": inputs, "scores": compute_scores(inputs), "date": today}
 
 res = st.session_state['res']
 if isinstance(res, dict):
@@ -232,6 +233,8 @@ if isinstance(res, dict):
         if st.button("💾 حفظ في الأرشيف الحضاري"):
             if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
                 st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
+            elif res.get("date") != today:
+                st.error("⏳ هذا التحليل من يوم سابق: أعد التحليل قبل الحفظ (سُنّة اليوم والتراكمية تغيّرتا).")
             else:
                 sheet, err = get_google_sheet()
                 if err:

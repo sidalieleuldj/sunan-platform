@@ -178,3 +178,19 @@ def test_daily_sunna_shown_checked_and_counted(fake_sheet):
     _click(at, "حفظ")
     saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
     assert saved["daily_sunna"] == sunna.id and saved["daily_done"] == "True"
+
+
+def test_analysis_from_a_previous_day_must_be_redone_before_saving(fake_sheet):
+    """Analyse avant minuit, sauvegarde après : la sunna d'hier ne doit pas être enregistrée pour aujourd'hui."""
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    at.sidebar.checkbox[0].check().run()
+    _click(at, "تحليل")
+    res = at.session_state["res"]
+    res["date"] = date.today() - timedelta(days=1)   # l'analyse date d'hier
+    at.session_state["res"] = res
+    rows_before = len(fake_sheet.rows)
+    _click(at, "حفظ")
+    assert not at.exception
+    assert len(fake_sheet.rows) == rows_before          # rien n'a été enregistré
+    assert any("أعد التحليل" in e.value for e in at.error)
