@@ -1,5 +1,5 @@
 """Calcul des indicateurs (fonctions pures, sans Streamlit) pour pouvoir les tester."""
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from datetime import date, timedelta
 
 # Incrémenter à chaque changement de formule : la version est enregistrée avec chaque mesure,
@@ -7,7 +7,8 @@ from datetime import date, timedelta
 # v1 : accumulation déclarée avec un curseur.
 # v2 : accumulation mesurée à partir de la régularité des enregistrements.
 # v3 : pas de diagnostic « gaspillage du temps » pendant les premiers jours d'un utilisateur.
-FORMULA_VERSION = 3
+# v4 : la sunna du jour accomplie ajoute des points à l'indicateur qu'elle travaille.
+FORMULA_VERSION = 4
 
 # Nombre de jours enregistrés à partir duquel le diagnostic « gaspillage du temps » s'applique.
 # Avant, une accumulation basse reflète seulement un début, pas un manque de continuité.
@@ -40,6 +41,8 @@ class Inputs:
     align: int = 5             # clarté du but, 0-10
     team: bool = False
     days_recorded: int = 99    # jours distincts enregistrés (aujourd'hui inclus) ; 99 = utilisateur installé
+    daily_sunna: str = ""      # identifiant de la sunna du jour (voir DAILY_SUNAN)
+    daily_done: bool = False   # la sunna du jour a été accomplie
 
     def to_dict(self):
         return asdict(self)
@@ -57,6 +60,42 @@ def _clamp(value, low, high):
     return max(min(value, high), low)
 
 
+@dataclass(frozen=True)
+class DailySunna:
+    id: str
+    text: str
+    indicator: str    # "eff", "def_s" ou "coh" : l'indicateur renforcé quand elle est accomplie
+
+
+# Une sunna par jour, la même pour tous, dans cet ordre (voir daily_sunna_for).
+DAILY_SUNAN = [
+    DailySunna("no_debate", "📵 اعتزل الجدال الرقمي اليوم، ولا تردّ على أي استفزاز.", "def_s"),
+    DailySunna("build_on_yesterday", "🧱 أكمل عملاً بدأته بالأمس.", "eff"),
+    DailySunna("help_someone", "🤝 ساعد شخصاً في مشروعه أو في تعلّمه.", "coh"),
+    DailySunna("idea_to_post", "✍️ حوّل فكرة نافعة إلى منشور أصيل.", "def_s"),
+    DailySunna("deep_work", "⏱️ ساعة عمل عميق دون هاتف.", "eff"),
+    DailySunna("share_goal", "🎯 اكتب هدف أسبوعك وشاركه مع من يعينك عليه.", "coh"),
+    DailySunna("read_pages", "📖 اقرأ 20 صفحة من كتاب نافع.", "eff"),
+]
+DAILY_SUNAN_BY_ID = {d.id: d for d in DAILY_SUNAN}
+DAILY_SUNNA_BONUS = 5
+INDICATOR_NAMES = {"eff": "الفعالية", "def_s": "المناعة", "coh": "التماسك"}
+
+
+def daily_sunna_for(day=None):
+    """Sunna du jour : la même pour tout le monde toute la journée, elle change chaque jour."""
+    day = day or date.today()
+    return DAILY_SUNAN[day.toordinal() % len(DAILY_SUNAN)]
+
+
+def _daily_bonus(i: Inputs):
+    """(indicateur, points) ajoutés par la sunna du jour accomplie, ou (None, 0)."""
+    sunna = DAILY_SUNAN_BY_ID.get(i.daily_sunna)
+    if sunna is None or not i.daily_done:
+        return None, 0
+    return sunna.indicator, DAILY_SUNNA_BONUS
+
+
 def compute_scores(i: Inputs) -> Scores:
     """Calcule fonctionnement (eff), immunité (def_s), cohésion (coh) et le diagnostic."""
     bennabi_factor = FOCUS_FACTORS[i.idea_focus]
@@ -70,6 +109,12 @@ def compute_scores(i: Inputs) -> Scores:
 
     bonus = 10 if i.idea_focus == "عالم الأفكار" and i.accumulation > 7 else 0
     coh = min(round(((i.align * 10) * (1.2 if i.team else 1.0)) + bonus, 2), 100)
+
+    # Sunna du jour accomplie : bonus sur l'indicateur qu'elle travaille (plafonné à 100)
+    target, points = _daily_bonus(i)
+    if target == "eff": eff = min(round(eff + points, 2), 100)
+    elif target == "def_s": def_s = min(round(def_s + points, 2), 100)
+    elif target == "coh": coh = min(round(coh + points, 2), 100)
 
     if i.idea_focus == "عالم الأشياء":
         diag = DIAG_THINGS
@@ -151,10 +196,19 @@ def explain_scores(i: Inputs):
         coh_parts.append(("عالم الأفكار مع تراكمية عالية", 10.0))
 
     result = {}
+    target, points = _daily_bonus(i)
     for key, parts, final in (("eff", eff_parts, s.eff), ("def_s", def_parts, s.def_s), ("coh", coh_parts, s.coh)):
+        # Bonus réellement ajouté (il peut être réduit par le plafond de 100)
+        added = 0.0
+        if key == target:
+            before = compute_scores(replace(i, daily_done=False))
+            added = final - getattr(before, key)
+            final = getattr(before, key)
         gap = final - sum(v for _, v in parts)
         if abs(gap) >= 0.005:
             parts = parts + [("حدّ المقياس (بين 5 و100)", gap)]
+        if key == target:
+            parts = parts + [("سُنّة اليوم ✅", added)]
         result[key] = parts
     return result
 
@@ -246,3 +300,15 @@ def daily_trend(user_df, window_days=7):
     daily = df.groupby(df["Date"].dt.normalize())[cols].mean().sort_index()
     trend = daily.rolling(f"{window_days}D").mean().add_suffix("_trend")
     return daily.join(trend)
+
+
+def weekly_challenges(user_df, today=None, done_today=False):
+    """Nombre de jours, sur les 7 derniers (aujourd'hui inclus), où la sunna du jour a été accomplie."""
+    today = today or date.today()
+    days = set()
+    if user_df is not None and not user_df.empty and "daily_done" in user_df:
+        done = user_df[user_df["daily_done"].astype(str) == "True"]
+        days = {d.date() for d in done["Date"].dropna()}
+    if done_today:
+        days.add(today)
+    return sum(1 for d in days if timedelta(0) <= today - d < timedelta(days=7))

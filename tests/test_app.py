@@ -8,6 +8,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from sunan import storage
+from sunan.scoring import DAILY_SUNNA_BONUS, daily_sunna_for
 from tests.test_storage import FakeSheet
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -82,7 +83,8 @@ def test_analyse_save_and_history(fake_sheet):
     assert fake_sheet.rows[0] == storage.ALL_COLUMNS
     saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
     assert saved["Name"] == "سيدي" and len(fake_sheet.rows[-1]) == len(storage.ALL_COLUMNS)
-    assert saved["Formula_Version"] == "3"
+    assert saved["Formula_Version"] == "4"
+    assert saved["daily_sunna"] == daily_sunna_for().id and saved["daily_done"] == "False"
     assert saved["days_recorded"] == "2"  # 2026-01-01 + aujourd'hui
     assert saved["accumulation"] == "1.4"  # valeur mesurée, enregistrée avec la mesure
     assert fake_sheet.opened["count"] == 1  # connexion mise en cache
@@ -147,3 +149,48 @@ def test_established_user_after_a_break_is_still_diagnosed(fake_sheet):
     assert not at.exception
     assert at.session_state["res"]["inputs"].days_recorded == 4
     assert at.session_state["res"]["scores"].diag == "🌪️ الهدر الزمني"
+
+
+def test_daily_sunna_shown_checked_and_counted(fake_sheet):
+    sunna = daily_sunna_for()
+    yesterday = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
+    row = dict.fromkeys(storage.ALL_COLUMNS, "")
+    row.update(Name="سيدي", Date=yesterday, Score_Eff="50", Score_Def="50", Score_Coh="50", Diagnosis="x", daily_done="True")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows.append([row[c] for c in storage.ALL_COLUMNS])
+
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    # st.info transforme l'emoji de tête en icône : on compare le texte qui suit
+    assert any(sunna.text.split(" ", 1)[1] in i.value for i in at.sidebar.info)
+    assert any("🏅 1/7" in c.value for c in at.sidebar.caption)   # défi d'hier compté
+
+    _click(at, "تحليل")
+    before = at.session_state["res"]["scores"]
+    at.sidebar.checkbox[0].check().run()
+    assert any("🏅 2/7" in c.value for c in at.sidebar.caption)
+    _click(at, "تحليل")
+    assert not at.exception
+    after = at.session_state["res"]["scores"]
+    target = {"eff": "eff", "def_s": "def_s", "coh": "coh"}[sunna.indicator]
+    assert getattr(after, target) == min(getattr(before, target) + DAILY_SUNNA_BONUS, 100)
+
+    _click(at, "حفظ")
+    saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
+    assert saved["daily_sunna"] == sunna.id and saved["daily_done"] == "True"
+
+
+def test_analysis_from_a_previous_day_must_be_redone_before_saving(fake_sheet):
+    """Analyse avant minuit, sauvegarde après : la sunna d'hier ne doit pas être enregistrée pour aujourd'hui."""
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    at.sidebar.checkbox[0].check().run()
+    _click(at, "تحليل")
+    res = at.session_state["res"]
+    res["date"] = date.today() - timedelta(days=1)   # l'analyse date d'hier
+    at.session_state["res"] = res
+    rows_before = len(fake_sheet.rows)
+    _click(at, "حفظ")
+    assert not at.exception
+    assert len(fake_sheet.rows) == rows_before          # rien n'a été enregistré
+    assert any("أعد التحليل" in e.value for e in at.error)
