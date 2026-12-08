@@ -1,5 +1,5 @@
 import time
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -7,7 +7,8 @@ import streamlit as st
 
 from sunan import auth, badges, history, privacy, report, storage
 from sunan.groups import (
-    MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
+    MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, daily_participation, group_summary,
+    member_days, members_to_encourage, normalize_group_code, weekly_goal_history,
 )
 from sunan.scoring import (
     DAILY_SUNNA_BONUS, DEFAULT_USER_NAME, FOCUS_OPTIONS, INDICATOR_NAMES, NEW_USER_DAYS,
@@ -177,6 +178,33 @@ def show_badges(state):
         st.progress(state.total_days / nxt.threshold, text=f"{nxt.label}: {state.total_days}/{nxt.threshold} يوماً")
     if not (state.next_streak or state.next_total):
         st.success("🌟 نلت كل الشارات: ثبّت الله خطاك!")
+
+def show_leader_dashboard(code):
+    """Participation du groupe pour son responsable : jours d'activité, objectif, absences. Jamais de scores."""
+    days = member_days(df_all, code, today)
+    part = daily_participation(days, today, days=28)
+    fig = go.Figure(go.Bar(x=part.index, y=part.values, marker_color=SERIES_COLORS[0],
+                           hovertemplate="%{x|%Y-%m-%d}: %{y}<extra></extra>"))
+    fig.update_layout(title="الأعضاء الذين حفظوا قياسهم كل يوم (آخر 28 يوماً)", height=260,
+                      margin=dict(l=20, r=20, t=40, b=20), yaxis=dict(dtick=1, rangemode="tozero"),
+                      paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(family="Cairo"))
+    st.plotly_chart(fig, width="stretch")
+
+    st.markdown("**🎯 هدف المجموعة في الأسابيع الأربعة الأخيرة**")
+    rows = [[f"\u2066{(end - timedelta(days=6)).isoformat()} – {end.isoformat()}\u2069",
+             f"\u2066{round(100 * min(ch.progress, 1))}%\u2069", f"\u2066{ch.members_done}/{ch.members}\u2069",
+             "✅" if ch.complete else "—"]
+            for end, ch in weekly_goal_history(days, today, weeks=4)]
+    st.dataframe(pd.DataFrame(rows, columns=["الأسبوع", "التقدّم", "بلغوا الهدف", "تحقق"]).iloc[::-1],
+                 hide_index=True, width="stretch")
+
+    absent = members_to_encourage(days, today, min_days=3)
+    if absent:
+        st.markdown("**🤝 أعضاء يحتاجون تشجيعاً** (لم يحفظوا منذ 3 أيام أو أكثر)")
+        st.markdown("\n".join(f"- {name}: منذ {n} يوماً" for name, n in absent))
+    else:
+        st.caption("🌟 كل الأعضاء حفظوا قياسهم خلال الأيام الثلاثة الأخيرة.")
+    st.caption("لا تظهر هنا درجات أحد: لوحة المشرف لمتابعة المشاركة والتشجيع فقط.")
 
 df_all, history_error = load_history_data()
 
@@ -521,3 +549,15 @@ if not history_error:
 
         st.dataframe(summary.members, hide_index=True, width="stretch")
         st.caption("يُعرض انتظام كل عضو فقط، لا درجاته: المجموعة للتشجيع لا للمنافسة.")
+
+        # Responsable : premier compte Google connecté ayant enregistré avec ce code (voir auth.group_leader)
+        if auth_on and my_group == group_code:
+            leader = auth.group_leader(df_all, group_code)
+            if account and leader == account.id:
+                with st.expander("👑 لوحة مشرف المجموعة", expanded=False):
+                    show_leader_dashboard(group_code)
+            elif leader:
+                st.caption(f"👑 مشرف المجموعة: {auth.account_name(df_all, leader)} "
+                           "(يرى مشاركة الأعضاء يوماً بيوم، لا درجاتهم).")
+            else:
+                st.caption("👑 أول عضو يحفظ قياسه بهذا الرمز وهو متصل بحساب Google يصبح مشرف المجموعة.")

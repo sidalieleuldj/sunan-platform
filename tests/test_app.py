@@ -509,3 +509,29 @@ def test_group_weekly_challenge_progress_and_completion(fake_sheet):
     at2.sidebar.text_input[0].set_value("علي").run()
     [t for t in at2.sidebar.text_input if "المجموعة" in t.label][0].set_value("nour").run()
     assert any("بلغت المجموعة هدف الأسبوع" in s.value for s in at2.success)
+
+
+def test_group_leader_sees_participation_dashboard_others_see_the_leader(fake_sheet, monkeypatch):
+    from sunan import auth
+    today = date.today()
+    ali, omar = auth.account_id("ali@example.com"), auth.account_id("omar@example.com")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows += [
+        _owned_row("علي", (today - timedelta(days=2)).strftime("%Y-%m-%d"), ali, "nour"),
+        _owned_row("عمر", (today - timedelta(days=1)).strftime("%Y-%m-%d"), omar, "nour"),
+        _group_row("مريم", (today - timedelta(days=5)).strftime("%Y-%m-%d"), "nour"),
+    ]
+
+    at = _auth_app(monkeypatch, "ali@example.com").run()
+    assert not at.exception
+    assert any("لوحة مشرف المجموعة" in e.label for e in at.main.expander)
+    assert any("مريم: منذ 5 يوماً" in m.value for m in at.main.markdown)
+    goals = [d.value for d in at.main.dataframe if "الأسبوع" in d.value.columns]
+    assert goals and len(goals[0]) == 4 and not any("Score" in c for c in goals[0].columns)
+    assert not any("مشرف المجموعة:" in c.value for c in at.main.caption)
+
+    at2 = _auth_app(monkeypatch, "omar@example.com").run()
+    assert not at2.exception
+    assert not any("لوحة مشرف المجموعة" in e.label for e in at2.main.expander)
+    assert any("👑 مشرف المجموعة: علي" in c.value for c in at2.main.caption)
+    assert not any("مريم: منذ" in m.value for m in at2.main.markdown)

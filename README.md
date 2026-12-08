@@ -83,6 +83,12 @@ Le code est la seule protection : quiconque le connaît voit les noms et la rég
 Comme les noms ne sont pas vérifiés, le code n'est jamais prérempli : chacun le saisit à chaque visite.
 La colonne `Group` est ajoutée en fin de feuille ; les anciennes lignes restent valides.*
 
+**👑 مشرف المجموعة** : le premier membre actuel ayant enregistré avec le code en étant connecté avec Google
+(si il quitte le groupe ou supprime ses données, le suivant prend le relais). Son nom est affiché aux membres.
+Il voit en plus, dans « 👑 لوحة مشرف المجموعة » : le nombre de membres ayant enregistré chaque jour (28 jours),
+l'objectif de groupe des 4 dernières semaines, et les membres sans mesure depuis 3 jours ou plus, pour les
+encourager. Jamais de scores ; la page de confidentialité le décrit.
+
 **🎯 هدف المجموعة هذا الأسبوع** : que chaque membre enregistre sa mesure au moins 5 jours sur les 7 derniers.
 La barre de progression compte au plus 5 jours par membre (un membre très assidu ne peut pas « porter » le groupe)
 et indique combien de membres ont atteint l'objectif ; un message célèbre le groupe quand tous l'ont atteint.
