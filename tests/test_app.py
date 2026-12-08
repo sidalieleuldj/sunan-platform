@@ -370,8 +370,8 @@ def test_pdf_report_button_after_analysis(fake_sheet):
     at.sidebar.text_input[0].set_value("سيدي").run()
     _click(at, "تحليل")
     assert not at.exception
-    buttons = at.get("download_button")
-    assert len(buttons) == 1 and "PDF" in buttons[0].proto.label
+    buttons = [b for b in at.get("download_button") if "PDF" in b.proto.label]   # (+ le bouton CSV de l'historique)
+    assert len(buttons) == 1
 
 
 def test_new_service_account_key_reopens_the_connection(fake_sheet):
@@ -535,3 +535,21 @@ def test_group_leader_sees_participation_dashboard_others_see_the_leader(fake_sh
     assert not any("لوحة مشرف المجموعة" in e.label for e in at2.main.expander)
     assert any("👑 مشرف المجموعة: علي" in c.value for c in at2.main.caption)
     assert not any("مريم: منذ" in m.value for m in at2.main.markdown)
+
+
+def test_history_csv_download_button(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    assert not at.exception
+    buttons = [b for b in at.get("download_button") if "تحميل سجلي" in b.proto.label]
+    assert buttons and buttons[0].proto.label == "⬇️ تحميل سجلي (CSV)"
+
+
+def test_no_csv_download_for_a_locked_name(fake_sheet, monkeypatch):
+    from sunan import auth
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows.append(_owned_row("علي", today, auth.account_id("ali@example.com")))
+    at = _auth_app(monkeypatch, "intrus@example.com").run()
+    at.sidebar.text_input[0].set_value("علي").run()
+    assert not [b for b in at.get("download_button") if "تحميل سجلي" in b.proto.label]

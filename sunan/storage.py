@@ -161,3 +161,26 @@ def delete_account(sheet, account):
             deleted += end - start + 1
             numbers = account_row_numbers(sheet.get_all_values(), account, owned)
     return deleted
+
+
+# Export de l'historique d'une personne (CSV lisible dans Excel, en-têtes en arabe).
+# L'empreinte du compte (Account) n'est pas exportée : c'est un identifiant interne.
+EXPORT_COLUMNS = [
+    ("Date", "التاريخ"), ("Timestamp", "الوقت"),
+    ("Score_Eff", "الفعالية"), ("Score_Def", "المناعة"), ("Score_Coh", "التماسك"), ("Diagnosis", "التشخيص"),
+    ("idea_focus", "محور التركيز"), ("accumulation", "التراكمية"), ("d_hours", "ساعات التصفح"),
+    ("p_ratio", "نسبة الإنتاج"), ("projects", "مشاريع منجزة"), ("quality", "جودة المخرج"),
+    ("orig", "بصمة أصلية"), ("replies", "ردود"), ("emotion", "الاتزان"), ("align", "وضوح الغاية"),
+    ("team", "عمل جماعي"), ("daily_sunna", "سُنّة اليوم"), ("daily_done", "أُنجزت السُّنّة"),
+    (GROUP_COLUMN, "رمز المجموعة"), ("Formula_Version", "نسخة المعادلة"),
+]
+
+
+def history_csv(user_df):
+    """Octets CSV (UTF-8 avec BOM, pour Excel) des mesures d'une personne, de la plus ancienne à la plus récente."""
+    cols = [(c, label) for c, label in EXPORT_COLUMNS if c in user_df.columns]
+    out = user_df.sort_values("Date", na_position="first", kind="stable")[[c for c, _ in cols]].copy()
+    out.columns = [label for _, label in cols]
+    if "التاريخ" in out:
+        out["التاريخ"] = pd.to_datetime(out["التاريخ"], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
+    return out.to_csv(index=False).encode("utf-8-sig")
