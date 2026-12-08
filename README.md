@@ -60,6 +60,18 @@ Chaque score affiche aussi le détail de son calcul (« 🔍 لماذا هذه �
 
 ---
 
+### 🏅 الشارات (Badges d'assiduité)
+
+Calculés à partir des jours où une mesure a été **enregistrée** (une fois obtenu, un badge reste acquis) :
+
+| الشارة | الشرط |
+| --- | --- |
+| 🌱 بذرة الثبات · 🔥 أسبوع كامل · ⭐ أسبوعان متتاليان · 🏅 شهر من الثبات · 🕌 الأربعون | 3 · 7 · 14 · 30 · 40 jours consécutifs (meilleure série) |
+| 🧱 عشر لبنات · 🏛️ خمسون يوماً · 🌳 مئة يوم | 10 · 50 · 100 jours enregistrés au total |
+
+La barre latérale affiche les badges obtenus et la progression vers les suivants, annonce le badge que la
+sauvegarde du jour ferait gagner, puis le célèbre après la sauvegarde. Rien de plus n'est enregistré dans la feuille.
+
 ### 👥 المجموعات (Groupes)
 اكتب رمز مجموعة في الشريط الجانبي (الرمز نفسه لكل الأعضاء) ثم احفظ قياسك لتنضمّ. تعرض المجموعة:
 عدد الأعضاء، الحاضرين اليوم، متوسط التراكمية، تحديات الأسبوع، وجدول انتظام كل عضو.
@@ -100,6 +112,7 @@ sunan/scoring.py    ← le calcul des indicateurs (fonctions pures)
 sunan/storage.py    ← la lecture et l'écriture dans Google Sheets
 sunan/history.py    ← le cache de l'historique, partagé par toutes les sessions
 sunan/groups.py     ← les groupes
+sunan/badges.py     ← les badges d'assiduité
 sunan/auth.py       ← la connexion Google (optionnelle)
 sunan/report.py     ← le rapport PDF
 sunan/privacy.py    ← la page « الخصوصية والشروط » (?page=privacy)
