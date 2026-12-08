@@ -721,6 +721,14 @@ with tab_today:
     else:
         show_welcome()
 
+# Après une sauvegarde, les onglets suivants repartent de l'historique à jour (le cache contient la nouvelle
+# ligne) : sinon le jour enregistré et les nouveaux objectifs n'y apparaîtraient qu'à l'interaction suivante.
+if saved_now:
+    df_all, history_error = load_history_data()
+    if not history_error:
+        user_history = df_all[df_all['Name'] == clean_user_name]
+        saved_goals = goals.latest_goals(user_history)
+
 # --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---
 with tab_path:
     if history_error:

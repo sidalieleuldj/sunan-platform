@@ -707,3 +707,15 @@ def test_goals_are_set_saved_and_shown(fake_sheet):
     assert at2.sidebar.slider(key="goal_days_سيدي").value == 5
     assert not any("تُحفظ مع قياسك القادم" in c.value for c in at2.main.caption)
     assert any("1/5" in p.proto.text for p in at2.get("progress"))
+
+
+def test_goal_card_is_up_to_date_right_after_saving(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("جديد").run()
+    at.sidebar.slider(key="goal_days_جديد").set_value(1).run()
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception and not at.error
+    # Même exécution que la sauvegarde : le jour enregistré compte, plus rien en attente
+    assert any("1/1" in p.proto.text for p in at.get("progress"))
+    assert not any("تُحفظ مع قياسك القادم" in c.value for c in at.main.caption)
