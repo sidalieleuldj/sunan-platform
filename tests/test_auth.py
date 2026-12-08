@@ -52,3 +52,12 @@ def test_account_last_name_and_group():
     assert auth.account_group(df, "A") == "badr"
     assert auth.account_name(df, "C") == "" and auth.account_group(df, "C") == ""
     assert auth.account_name(df, "") == ""
+
+
+def test_login_dependencies_are_installed():
+    """st.login a besoin d'Authlib et d'un client HTTP (httpx) : sinon « Internal server error » au clic.
+
+    Ce test tourne en CI dans un environnement installé depuis requirements.txt uniquement.
+    """
+    from authlib.integrations import starlette_client  # noqa: F401
+    from authlib.integrations.httpx_client import AsyncOAuth2Client  # noqa: F401
