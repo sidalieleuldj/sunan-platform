@@ -151,3 +151,33 @@ def test_delete_account_needs_an_account_and_old_rows_are_safe():
 def test_ranges_are_contiguous_and_bottom_up():
     assert storage._ranges([2, 3, 4, 7, 9, 10]) == [(9, 10), (7, 7), (2, 4)]
     assert storage._ranges([]) == []
+
+
+def test_concurrent_deletions_never_touch_other_users_rows():
+    """Deux suppressions en parallèle (scénario de la revue) : les mesures de C restent intactes."""
+    import threading
+
+    sheet = FakeSheet([
+        storage.ALL_COLUMNS,
+        _acc_row("b", "2026-01-01", "B"),
+        _acc_row("a", "2026-01-01", "A"),
+        _acc_row("c", "2026-01-01", "C"),
+    ])
+    real_read = sheet.get_all_values
+    a_has_read, b_done = threading.Event(), threading.Event()
+
+    def read_then_wait():
+        rows = real_read()
+        if threading.current_thread().name == "A" and not a_has_read.is_set():
+            a_has_read.set()
+            b_done.wait(1)  # laisse B tenter sa suppression pendant que A a ses numéros de ligne
+        return rows
+
+    sheet.get_all_values = read_then_wait
+    ta = threading.Thread(target=storage.delete_account, args=(sheet, "A"), name="A")
+    ta.start()
+    a_has_read.wait(1)
+    tb = threading.Thread(target=lambda: (storage.delete_account(sheet, "B"), b_done.set()), name="B")
+    tb.start()
+    ta.join(5); tb.join(5)
+    assert [r[0] for r in sheet.rows[1:]] == ["c"]
