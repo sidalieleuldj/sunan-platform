@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import storage
+from sunan import auth, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
 )
@@ -115,14 +115,38 @@ if 'res' not in st.session_state: st.session_state['res'] = None
 
 with st.sidebar:
     st.image("https://cdn-icons-png.flaticon.com/512/2331/2331718.png", width=70)
-    user_name = st.text_input("اسم المستخدم", DEFAULT_USER_NAME)
+    # Connexion Google (optionnelle) : active seulement si la section [auth] des secrets est remplie
+    auth_on = auth.auth_configured(st.secrets)
+    account = auth.current_account() if auth_on else None
+    my_id = account.id if account else ""
+    if account:
+        st.caption(f"👤 متصل: {account.email}")
+        if st.button("🚪 خروج"):
+            st.logout()
+    elif auth_on:
+        if st.button("🔐 الدخول بحساب Google"):
+            st.login()
+        st.caption("اختياري: يحمي اسمك وسجلّك، ويحفظ رمز مجموعتك.")
+
+    # Connecté : on reprend le nom de la dernière mesure du compte
+    default_name = auth.account_name(df_all, my_id) or DEFAULT_USER_NAME
+    user_name = st.text_input("اسم المستخدم", default_name, key=f"user_name_{my_id}")
     clean_user_name = normalize_user_name(user_name)
-    user_history = df_all[df_all['Name'] == clean_user_name] if not df_all.empty else df_all
-    my_group = current_groups(df_all).get(clean_user_name, "")
-    # Pas de préremplissage avec le groupe enregistré : les noms ne sont pas vérifiés, il suffirait
-    # de taper le nom d'un membre pour voir son groupe. Le code est gardé pendant la session seulement.
+    # Un nom enregistré par un compte n'est accessible qu'à ce compte
+    owner = auth.name_owner(df_all, clean_user_name)
+    name_locked = owner not in ("", my_id)
+    if name_locked:
+        st.warning("🔒 هذا الاسم محمي بحساب Google: سجّل الدخول بصاحبه أو اختر اسماً آخر.")
+        user_history = df_all.iloc[0:0]
+    else:
+        user_history = df_all[df_all['Name'] == clean_user_name] if not df_all.empty else df_all
+        if account and not owner and clean_user_name and clean_user_name != DEFAULT_USER_NAME:
+            st.caption("🔐 سيُحجز هذا الاسم لحسابك عند الحفظ.")
+    my_group = "" if name_locked else current_groups(df_all).get(clean_user_name, "")
+    # Anonyme : pas de préremplissage, car les noms ne sont pas vérifiés (il suffirait de taper le nom
+    # d'un membre pour voir son groupe). Connecté : on reprend le groupe enregistré par ce compte.
     group_input = st.text_input(
-        "👥 رمز المجموعة (اختياري)", key="group_code",
+        "👥 رمز المجموعة (اختياري)", auth.account_group(df_all, my_id), key=f"group_code_{my_id}",
         max_chars=MAX_GROUP_CODE_LENGTH,
         help="اكتب الرمز نفسه مع زملائك لتتابعوا انتظامكم معاً. تنضمّ عند حفظ قياسك، "
              "ويرى من يعرف الرمز اسمك وانتظامك (لا درجاتك). اتركه فارغاً لمغادرة المجموعة.",
@@ -149,7 +173,7 @@ with st.sidebar:
               help="تُحسب من انتظام حفظ قياساتك: نصفها لعدد أيام الحفظ في آخر 7 أيام، ونصفها لعدد الأيام المتتالية (حتى 7). قياس اليوم محسوب.")
     st.caption(f"🔗 {acc.streak} يوم متتالٍ · 📅 {acc.days_7}/7 أيام هذا الأسبوع")
     if history_error:
-        st.caption("⚠️ تعذّر تحميل السجل: التراكمية محسوبة على قياس اليوم فقط.")
+        st.caption("⚠️ تعذّر تحميل السجل: التراكمية محسوبة على قياس اليوم فقط، والحفظ متوقف مؤقتاً.")
     elif acc.total_days < NEW_USER_DAYS:
         st.caption(f"🌱 بداية الطريق (اليوم {acc.total_days} من {NEW_USER_DAYS}): احفظ قياسك كل يوم لترتفع تراكميتك. "
                    "لا يُطبَّق تشخيص « الهدر الزمني » قبل ذلك.")
@@ -246,6 +270,11 @@ if isinstance(res, dict):
         if st.button("💾 حفظ في الأرشيف الحضاري"):
             if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
                 st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
+            elif history_error:
+                # Sans l'historique, on ne peut vérifier ni la propriété du nom ni l'accumulation : on refuse
+                st.error("⚠️ تعذّر تحميل السجل للتحقق من الاسم، لم يتم الحفظ. حاول لاحقاً.")
+            elif name_locked:
+                st.error("🔒 هذا الاسم محمي بحساب Google آخر: لم يتم الحفظ.")
             elif res.get("date") != today:
                 st.error("⏳ هذا التحليل من يوم سابق: أعد التحليل قبل الحفظ (سُنّة اليوم والتراكمية تغيّرتا).")
             else:
@@ -254,7 +283,7 @@ if isinstance(res, dict):
                     st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
                 else:
                     try:
-                        storage.append_measure(sheet, clean_user_name, res_inputs, scores, group=group_code)
+                        storage.append_measure(sheet, clean_user_name, res_inputs, scores, group=group_code, account=my_id)
                     except Exception as e:
                         st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                     else:
@@ -268,8 +297,10 @@ if history_error:
 elif not df_all.empty:
     st.subheader("📊 موقعك مقارنة بالجيل الرقمي")
 
-    u_df = df_all[df_all['Name'] == clean_user_name].copy()
+    u_df = user_history.copy()   # vide si le nom est protégé par un autre compte
     my_avg, avg_cohort = compare_to_cohort(df_all, clean_user_name)
+    if name_locked:
+        my_avg = None
 
     col_rank1, col_rank2 = st.columns(2)
     with col_rank1:
@@ -285,7 +316,7 @@ elif not df_all.empty:
                 st.info(f"متوسطك الأخير ({round(my_avg)}%) مساوٍ لمتوسط الجيل")
             else:
                 st.warning(f"متوسطك الأخير ({round(my_avg)}%) أقل من متوسط الجيل ({diff}%)")
-        else:
+        elif not name_locked:
             st.warning("سجل بياناتك الأولى لتظهر في التصنيف")
 
     # Les mesures sans date valide sont ignorées : si aucune ne reste, pas de graphique.
@@ -330,6 +361,8 @@ elif not df_all.empty:
             table.columns = [label for _, label in INDICATORS]
             table.index = table.index.strftime("%Y-%m-%d")
             st.dataframe(table, width="stretch")
+    elif name_locked:
+        st.info("🔒 سجل هذا الاسم محمي بحساب Google.")
     else:
         st.info("👋 لا توجد بيانات تاريخية لهذا الاسم بعد. اضغط على 'حفظ' لبدء الرسم البياني.")
 else:

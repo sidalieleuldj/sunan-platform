@@ -219,7 +219,7 @@ def test_join_a_group_by_saving_then_see_it(fake_sheet):
     _click(at, "تحليل")
     _click(at, "حفظ")
     assert not at.exception
-    assert fake_sheet.rows[-1][-1] == "nour"
+    assert dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))["Group"] == "nour"
 
     at.run()   # l'historique est relu après la sauvegarde
     assert any(m.label == "الأعضاء" and m.value == "2" for m in at.main.metric)
@@ -255,3 +255,107 @@ def test_new_group_code_is_announced(fake_sheet):
     [t for t in at.sidebar.text_input if "المجموعة" in t.label][0].set_value("جديدة").run()
     assert not at.exception
     assert any("جديدة: ستُنشأ" in i.value for i in at.info)
+
+
+AUTH_SECRETS = {
+    "client_id": "id", "client_secret": "secret", "cookie_secret": "cookie",
+    "redirect_uri": "http://localhost:8501/oauth2callback",
+    "server_metadata_url": "https://accounts.google.com/.well-known/openid-configuration",
+}
+
+
+def _auth_app(monkeypatch, email=None):
+    from sunan import auth
+    account = auth.Account(auth.account_id(email), "Ali", email) if email else None
+    monkeypatch.setattr(auth, "current_account", lambda: account)
+    at = _app()
+    at.secrets["auth"] = AUTH_SECRETS
+    return at
+
+
+def _owned_row(name, day, account, group="", eff="50"):
+    row = dict.fromkeys(storage.ALL_COLUMNS, "")
+    row.update(Name=name, Date=day, Score_Eff=eff, Score_Def=eff, Score_Coh=eff, Diagnosis="x",
+               Group=group, Account=account)
+    return [row[c] for c in storage.ALL_COLUMNS]
+
+
+def test_without_auth_secrets_there_is_no_login_button(fake_sheet):
+    at = _app().run()
+    assert not at.exception
+    assert not any("Google" in b.label for b in at.sidebar.button)
+
+
+def test_login_button_shown_when_auth_is_configured(fake_sheet, monkeypatch):
+    at = _auth_app(monkeypatch).run()
+    assert not at.exception
+    assert any("الدخول بحساب Google" in b.label for b in at.sidebar.button)
+
+
+def test_logged_in_user_saves_with_account_and_gets_name_and_group_back(fake_sheet, monkeypatch):
+    from sunan import auth
+    at = _auth_app(monkeypatch, "ali@example.com").run()
+    assert any("ali@example.com" in c.value for c in at.sidebar.caption)
+    at.sidebar.text_input[0].set_value("علي").run()
+    assert any("سيُحجز هذا الاسم" in c.value for c in at.sidebar.caption)
+    [t for t in at.sidebar.text_input if "المجموعة" in t.label][0].set_value("nour").run()
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception and any("تم التوثيق" in s.value for s in at.success)
+    saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
+    assert saved["Account"] == auth.account_id("ali@example.com") and "@" not in "".join(fake_sheet.rows[-1])
+
+    # Nouvelle visite, toujours connecté : nom et groupe repris du compte
+    st.cache_data.clear()
+    at2 = _auth_app(monkeypatch, "ali@example.com").run()
+    assert at2.sidebar.text_input[0].value == "علي"
+    assert [t for t in at2.sidebar.text_input if "المجموعة" in t.label][0].value == "nour"
+
+
+def test_name_owned_by_an_account_is_locked_for_others(fake_sheet, monkeypatch):
+    from sunan import auth
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows.append(_owned_row("علي", today, auth.account_id("ali@example.com"), "nour"))
+
+    for email in (None, "intrus@example.com"):
+        st.cache_data.clear()
+        at = _auth_app(monkeypatch, email).run()
+        at.sidebar.text_input[0].set_value("علي").run()
+        assert not at.exception
+        assert any("هذا الاسم محمي" in w.value for w in at.sidebar.warning)
+        assert any("سجل هذا الاسم محمي" in i.value for i in at.info)
+        assert len(at.get("plotly_chart")) == 0          # pas d'historique affiché
+        _click(at, "تحليل")
+        rows_before = len(fake_sheet.rows)
+        _click(at, "حفظ")
+        assert len(fake_sheet.rows) == rows_before
+        assert any("لم يتم الحفظ" in e.value for e in at.error)
+
+    # Le propriétaire, lui, voit son historique
+    st.cache_data.clear()
+    at = _auth_app(monkeypatch, "ali@example.com").run()
+    assert at.sidebar.text_input[0].value == "علي"
+    assert not at.sidebar.warning
+    assert not any("محمي" in i.value for i in at.info)
+
+
+def test_save_is_refused_when_history_cannot_be_read(fake_sheet, monkeypatch):
+    """Sans historique, la propriété d'un nom réservé ne peut pas être vérifiée : on n'écrit rien."""
+    from sunan import auth
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows.append(_owned_row("علي", today, auth.account_id("ali@example.com")))
+
+    def broken():
+        raise RuntimeError("lecture impossible")
+    monkeypatch.setattr(fake_sheet, "get_all_values", broken)
+
+    at = _auth_app(monkeypatch).run()
+    at.sidebar.text_input[0].set_value("علي").run()
+    _click(at, "تحليل")
+    rows_before = len(fake_sheet.rows)
+    _click(at, "حفظ")
+    assert not at.exception
+    assert len(fake_sheet.rows) == rows_before
+    assert any("للتحقق من الاسم" in e.value for e in at.error)

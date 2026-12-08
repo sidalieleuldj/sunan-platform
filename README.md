@@ -98,6 +98,8 @@ La colonne `Group` est ajoutée en fin de feuille ; les anciennes lignes restent
 app.py              ← l'interface Streamlit uniquement
 sunan/scoring.py    ← le calcul des indicateurs (fonctions pures)
 sunan/storage.py    ← la lecture et l'écriture dans Google Sheets
+sunan/groups.py     ← les groupes
+sunan/auth.py       ← la connexion Google (optionnelle)
 tests/              ← les tests automatiques
 ```
 
@@ -112,6 +114,34 @@ python -m pytest -q
 Les tests s'exécutent aussi automatiquement sur GitHub à chaque pull request (onglet **Actions**).
 
 **Format de la feuille Google :** les 6 premières colonnes (`Name, Date, Score_Eff, Score_Def, Score_Coh, Diagnosis`) restent inchangées. Les colonnes suivantes enregistrent l'heure, la version des formules (`Formula_Version`) et toutes les réponses. L'en-tête est complété automatiquement lors de la première sauvegarde.
+
+### 🔐 Connexion Google (optionnelle) / الدخول بحساب Google
+
+Sans configuration, l'application reste anonyme comme avant. Une fois configurée :
+- un bouton « الدخول بحساب Google » apparaît dans la barre latérale ;
+- le **premier compte** qui enregistre une mesure sous un nom le **réserve** : l'historique, la sauvegarde
+  et le groupe de ce nom ne sont plus accessibles qu'à ce compte (les anciennes mesures anonymes de ce nom
+  lui reviennent) ; les noms jamais enregistrés avec un compte restent libres ;
+- connecté, on retrouve son nom et son code de groupe à chaque visite ;
+- la feuille ne garde **pas l'e-mail**, seulement une empreinte (colonne `Account`).
+
+Mise en place (une seule fois) :
+1. Dans [Google Cloud Console](https://console.cloud.google.com/apis/credentials) : *Create credentials* →
+   *OAuth client ID* → *Web application*. URI de redirection autorisée :
+   `https://<votre-app>.streamlit.app/oauth2callback` (et `http://localhost:8501/oauth2callback` pour le local).
+2. Dans les secrets de l'application (Streamlit Cloud → *Settings* → *Secrets*), ajouter :
+
+```toml
+[auth]
+redirect_uri = "https://<votre-app>.streamlit.app/oauth2callback"
+cookie_secret = "<une longue chaîne aléatoire>"
+client_id = "<client id Google>"
+client_secret = "<client secret Google>"
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
+```
+
+`cookie_secret` peut être généré avec `python -c "import secrets; print(secrets.token_hex(32))"`.
+Si l'écran de consentement OAuth est en mode *Testing*, seuls les comptes ajoutés comme testeurs peuvent se connecter.
 
 ---
 
