@@ -270,6 +270,15 @@ def show_leader_dashboard(code):
     else:
         st.caption("🌟 كل الأعضاء حفظوا قياسهم خلال الأيام الثلاثة الأخيرة.")
     st.caption("لا تظهر هنا درجات أحد: لوحة المشرف لمتابعة المشاركة والتشجيع فقط.")
+    # Rapport PDF du groupe, généré seulement au clic
+    summary_now = group_summary(df_all, code, today)
+    st.download_button(
+        "📄 تقرير المجموعة (PDF)", on_click="ignore", width="stretch", mime="application/pdf",
+        data=lambda: report.build_group_report(code, today, summary_now, days,
+                                               leader=auth.account_name(df_all, account.id) if account else None),
+        file_name=f"sunan-group-{today.isoformat()}.pdf",
+        help="ملخص المجموعة لمشاركته: الانتظام، المشاركة اليومية، هدف الأسابيع الأربعة، ومن يحتاج تشجيعاً. بلا درجات فردية.",
+    )
 
 def show_hero(name, streak, n_badges, day):
     """Bandeau d'accueil : titre, salutation et repères du jour (série, badges, date)."""

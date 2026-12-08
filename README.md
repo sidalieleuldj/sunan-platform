@@ -175,6 +175,11 @@ cycle civilisationnel, audit du temps, détail de chaque score, régularité (ac
 sunna du jour, courbe des 30 derniers jours et plan d'action. Le PDF n'est généré qu'au clic.
 L'arabe est mis en forme avec `fpdf2` + `uharfbuzz` et la police Amiri incluse dans le dépôt.
 
+**Rapport du groupe** : dans « 👑 لوحة مشرف المجموعة », le responsable télécharge « 📄 تقرير المجموعة (PDF) » à
+partager avec le groupe : résumé (membres, présents, accumulation, objectif de la semaine, moyennes du groupe
+s'il compte au moins 3 membres), participation des 28 derniers jours, objectif des 4 dernières semaines, régularité
+de chaque membre et membres à encourager. Aucune note individuelle n'y figure (`report.build_group_report`).
+
 ### 🔐 Connexion Google (optionnelle) / الدخول بحساب Google
 
 Sans configuration, l'application reste anonyme comme avant. Une fois configurée :

@@ -5,7 +5,9 @@ import pandas as pd
 import pytest
 from pypdf import PdfReader
 
-from sunan.report import build_report
+from sunan import storage
+from sunan.groups import group_summary, member_days
+from sunan.report import build_group_report, build_report
 from sunan.scoring import (
     DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE, Accumulation, Inputs, Scores,
     compute_scores, daily_sunna_for, daily_trend,
@@ -95,3 +97,45 @@ def test_report_badges_section():
     assert "لا شارات بعد" in none
     omitted, _ = _text(build_report("a", DAY, i, compute_scores(i), ACC, 0, None))
     assert "الشارات" not in omitted
+
+
+def _group_df():
+    rows = [storage.ALL_COLUMNS]
+
+    def add(name, days_ago, eff="60"):
+        r = dict.fromkeys(storage.ALL_COLUMNS, "")
+        r.update(Name=name, Date=(DAY - timedelta(days=days_ago)).isoformat(), Score_Eff=eff, Score_Def="55",
+                 Score_Coh="70", Diagnosis="x", Group="nour")
+        rows.append([r[c] for c in storage.ALL_COLUMNS])
+    for d in range(0, 9):
+        add("سيدي", d, eff="91")
+    for d in (5, 6):
+        add("مريم", d)
+    for d in range(0, 6):
+        add("يوسف", d)
+    return storage.parse_history(rows)
+
+
+def test_group_report_has_participation_goals_members_and_no_individual_scores():
+    df = _group_df()
+    summary = group_summary(df, "nour", DAY)
+    pdf = build_group_report("nour", DAY, summary, member_days(df, "nour", DAY), leader="سيدي")
+    assert pdf.startswith(b"%PDF")
+    text, pages = _text(pdf)
+    assert "nour" in text and "2026-12-08" in text and pages >= 1
+    assert "2 / 3" in text                       # présents aujourd'hui
+    assert "12 / 15" in text and "80%" in text   # objectif de la semaine
+    assert "02/12 – 08/12" in text and "25/11 – 01/12" in text   # 4 semaines
+    assert "مريم" in text and "يوسف" in text
+    assert "91" not in text                      # jamais la note d'un membre
+    lines = [line for line in text.splitlines() if "مريم" in line]
+    assert any(line.rstrip().endswith("5") or line.lstrip().startswith("5") for line in lines)   # absente depuis 5 j
+
+
+def test_group_report_small_group_without_averages_and_nobody_absent():
+    df = _group_df()
+    df = df[df["Name"] != "مريم"]
+    summary = group_summary(df, "nour", DAY)
+    assert summary.averages is None              # moins de 3 membres : pas de moyennes
+    text, _ = _text(build_group_report("nour", DAY, summary, member_days(df, "nour", DAY)))
+    assert "متوسط" not in text and "كل الأعضاء حفظوا" in text and "المشرف" not in text
