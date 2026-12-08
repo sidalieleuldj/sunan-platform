@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, badges, history, privacy, reminder, report, storage
+from sunan import auth, badges, history, monthly, privacy, reminder, report, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, daily_participation, group_summary,
     member_days, members_to_encourage, normalize_group_code, weekly_goal_history,
@@ -312,6 +312,30 @@ def show_reminder(status, to_win):
                 f'<div><b>{html.escape(title)}</b><span>{html.escape(hint)}</span></div></div>',
                 unsafe_allow_html=True)
 
+def show_monthly(review):
+    """Bilan du mois en cours, comparé au mois précédent (jours enregistrés seulement)."""
+    cur, prev = review.current, review.previous
+    with st.container(border=True, key="card_month"):
+        st.markdown(f"### 🗓️ حصيلة {cur.label}")
+        if not cur.days_saved:
+            st.caption(f"لم تحفظ أي قياس في {cur.label} بعد: احفظ قياس اليوم لتبدأ حصيلة الشهر.")
+            return
+        has_prev = prev.days_saved > 0
+        st.caption(f"مقارنة بـ{prev.label}" if has_prev else f"لا قياسات في {prev.label} للمقارنة.")
+        cols = st.columns(1 + len(INDICATORS))
+        rate_diff = round(100 * (cur.rate - prev.rate))
+        cols[0].metric("🧱 الانتظام", f"\u2066{round(100 * cur.rate)}%\u2069",
+                       delta=f"{rate_diff:+d}%" if has_prev and rate_diff else None,
+                       help=f"{cur.days_saved} يوماً محفوظاً من {cur.days_elapsed} يوماً مضت من الشهر.")
+        for box, (col, label) in zip(cols[1:], INDICATORS):
+            d = review.delta(col)
+            box.metric(label, f"{round(cur.averages[col])}%", delta=round(d, 1) if d is not None and round(d, 1) else None)
+        st.caption(f"📅 {cur.days_saved} يوماً محفوظاً من {cur.days_elapsed} · 🔗 أطول سلسلة: {cur.best_streak} · "
+                   f"🤲 سنن أُنجزت: {cur.sunna_done}")
+        best = review.most_improved
+        if best:
+            st.success(f"🌟 أكبر تقدّم هذا الشهر: {best[1]} (\u2066+{best[2]:.1f}\u2069 نقطة)")
+
 def show_welcome():
     """Avant la première analyse : les trois étapes, en cartes."""
     st.markdown("### 👋 ابدأ في ثلاث خطوات")
@@ -525,6 +549,7 @@ with tab_today:
                     daily_trend(report_history),
                     badges=badges.badge_status(list(report_history['Date']) if not report_history.empty else [],
                                                res.get("date", today)),
+                    monthly=monthly.monthly_review(report_history, res.get("date", today)),
                 )
 
             st.download_button(
@@ -567,6 +592,8 @@ with tab_path:
     if history_error:
         st.error(f"⚠️ تعذّر تحميل السجل التاريخي من Google Sheets. ({history_error})")
     elif not df_all.empty:
+        if not name_locked and not user_history.empty:
+            show_monthly(monthly.monthly_review(user_history, today))
         st.subheader("📊 موقعك مقارنة بالجيل الرقمي")
 
         u_df = user_history.copy()   # vide si le nom est protégé par un autre compte

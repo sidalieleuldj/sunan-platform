@@ -139,3 +139,17 @@ def test_group_report_small_group_without_averages_and_nobody_absent():
     assert summary.averages is None              # moins de 3 membres : pas de moyennes
     text, _ = _text(build_group_report("nour", DAY, summary, member_days(df, "nour", DAY)))
     assert "متوسط" not in text and "كل الأعضاء حفظوا" in text and "المشرف" not in text
+
+
+def test_report_monthly_section():
+    from sunan.monthly import monthly_review
+    hist = _history(40)
+    hist["daily_done"] = "False"
+    i = Inputs()
+    s = compute_scores(i)
+    text, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0, daily_trend(hist), monthly=monthly_review(hist, DAY)))
+    # (pypdf n'extrait pas le titre mêlant arabe et chiffres ; vérifié à l'œil et avec pdftotext)
+    assert "7 / 8 · 88%" in text                 # 1-7 décembre enregistrés (le 8 : non)
+    assert "(-18.5)" in text and "(+0.0)" not in text   # écart avec novembre ; aucun écart nul affiché
+    no_month, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0))
+    assert "الأيام المحفوظة" in text and "الأيام المحفوظة" not in no_month

@@ -207,13 +207,15 @@ class _Report:
         pdf.set_y(y0 + h + 8)
 
 
-def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None, badges=None):
+def build_report(name, day, inputs, scores, accumulation, challenges, trend=None, generated=None, badges=None,
+                 monthly=None):
     """Construit le rapport PDF et retourne ses octets.
 
     - `inputs`, `scores` : la mesure analysée ;
     - `accumulation` : scoring.Accumulation ; `challenges` : défis accomplis sur 7 jours ;
     - `trend` : scoring.daily_trend(...) de l'utilisateur, ou None / vide si pas d'historique ;
-    - `badges` : badges.BadgeStatus (jours enregistrés), ou None pour omettre la section.
+    - `badges` : badges.BadgeStatus (jours enregistrés), ou None pour omettre la section ;
+    - `monthly` : monthly.MonthlyReview, ou None pour omettre le bilan du mois.
     """
     day = day or date.today()
     r = _Report()
@@ -275,6 +277,20 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
             r.row(f"التالية: {badges.next_streak.name}", f"{badges.current_streak} / {badges.next_streak.threshold}")
         if badges.next_total:
             r.row(f"التالية: {badges.next_total.name}", f"{badges.total_days} / {badges.next_total.threshold}")
+
+    # Bilan du mois (jours enregistrés), comparé au mois précédent
+    if monthly is not None and monthly.current.days_saved:
+        cur, prev = monthly.current, monthly.previous
+        r.heading(f"حصيلة {cur.label}" + (f" (مقارنة بـ{prev.label})" if prev.days_saved else ""))
+        r.row("الأيام المحفوظة", f"{cur.days_saved} / {cur.days_elapsed} · {round(100 * cur.rate)}%", bold_value=True,
+              value_width=60)
+        for col, label in INDICATORS:
+            d = monthly.delta(col)
+            r.row(f"متوسط {label}", f"{cur.averages[col]:.0f}" + (f"  ({d:+.1f})" if d is not None and abs(d) >= 0.05 else ""), value_width=60)
+        r.row("أطول سلسلة في الشهر", f"{cur.best_streak}", value_width=60)
+        r.row("سنن أُنجزت", f"{cur.sunna_done}", value_width=60)
+        if monthly.most_improved:
+            r.paragraph(f"أكبر تقدّم هذا الشهر: {monthly.most_improved[1]}")
 
     # Parcours : les 30 jours du calendrier qui finissent le jour du rapport (pas les 30 dernières mesures)
     if trend is not None and not trend.empty:
