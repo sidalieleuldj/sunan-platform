@@ -72,6 +72,13 @@ Calculés à partir des jours où une mesure a été **enregistrée** (une fois 
 La barre latérale affiche les badges obtenus et la progression vers les suivants, annonce le badge que la
 sauvegarde du jour ferait gagner, puis le célèbre après la sauvegarde. Rien de plus n'est enregistré dans la feuille.
 
+### 🗓️ حصيلة الشهر (Bilan mensuel)
+
+En tête de l'onglet « 📈 مساري » : le mois en cours comparé au mois précédent, à partir des jours enregistrés
+(une valeur par jour, la moyenne du jour). Régularité en taux (jours enregistrés / jours écoulés, car le mois en
+cours est partiel), moyenne de chaque indicateur avec son écart, plus longue série du mois, sunnas accomplies
+et indicateur le plus amélioré. La même synthèse figure dans le rapport PDF (`sunan/monthly.py`).
+
 ### ⏰ التذكير اليومي (Rappel quotidien)
 
 - **Bandeau du jour** (au-dessus des onglets) : tant que la mesure du jour n'est pas enregistrée, il rappelle

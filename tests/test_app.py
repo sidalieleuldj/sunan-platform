@@ -245,7 +245,7 @@ def test_saved_group_is_not_prefilled_and_averages_shown(fake_sheet):
     labels = {m.label: m.value for m in at.main.metric}
     assert labels["الأعضاء"] == "3" and labels["الفعالية"] == "57%"  # سيدي : (40 + 60) / 2 avec sa mesure du 2026-01-01
     # Jeu entier : علي 40, سيدي 50, مريم 80, autre 60 -> 57.5 ; groupe 56.7 -> écart -1
-    eff = [m for m in at.main.metric if m.label == "الفعالية"][0]
+    eff = [m for m in at.main.metric if m.label == "الفعالية"][-1]   # (le premier : bilan du mois)
     assert eff.delta == "-1"
 
 
@@ -590,3 +590,19 @@ def test_calendar_reminder_download(fake_sheet):
     buttons = [b for b in at.get("download_button") if "تقويمي" in b.proto.label]
     assert len(buttons) == 1
     assert at.sidebar.time_input[0].value.strftime("%H:%M") == "20:00"
+
+
+def test_monthly_review_in_path_tab(fake_sheet):
+    today = date.today()
+    prev_month_day = today.replace(day=1) - timedelta(days=1)
+    fake_sheet.rows += [["سيدي", today.strftime("%Y-%m-%d"), "70", "50", "50", "x"],
+                        ["سيدي", prev_month_day.strftime("%Y-%m-%d"), "40", "50", "50", "x"]]
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    assert not at.exception
+    assert any("حصيلة" in m.value and str(today.year) in m.value for m in at.main.markdown)
+    month_metrics = [m for m in at.main.metric if m.label == "الفعالية"]
+    assert month_metrics[0].value == "70%" and month_metrics[0].delta == "30.0"
+    assert any("أكبر تقدّم هذا الشهر: الفعالية" in s.value for s in at.main.success)
+    at.sidebar.text_input[0].set_value("جديد").run()
+    assert not any("حصيلة" in m.value for m in at.main.markdown)
