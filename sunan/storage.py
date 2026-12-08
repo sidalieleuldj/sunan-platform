@@ -11,13 +11,15 @@ from datetime import datetime
 
 import pandas as pd
 
+from .groups import GROUP_COLUMN, normalize_group_code
 from .scoring import FORMULA_VERSION, Inputs, Scores, normalize_user_name
 
 SHEET_KEY = "1uXX-R40l8JQrPX8lcAxWbzxeeSs8Q5zaMF_DZ-R8TmE"
 
 BASE_COLUMNS = ['Name', 'Date', 'Score_Eff', 'Score_Def', 'Score_Coh', 'Diagnosis']
 INPUT_COLUMNS = list(Inputs().to_dict().keys())
-EXTRA_COLUMNS = ['Timestamp', 'Formula_Version'] + INPUT_COLUMNS
+# Nouvelles colonnes : toujours ajoutées à la fin, la lecture se fait par position.
+EXTRA_COLUMNS = ['Timestamp', 'Formula_Version'] + INPUT_COLUMNS + [GROUP_COLUMN]
 ALL_COLUMNS = BASE_COLUMNS + EXTRA_COLUMNS
 SCORE_COLUMNS = ['Score_Eff', 'Score_Def', 'Score_Coh']
 
@@ -48,13 +50,14 @@ def parse_history(rows):
     df = pd.DataFrame(data, columns=ALL_COLUMNS)
     df['Name'] = df['Name'].map(normalize_user_name)
     df = df[df['Name'] != '']
+    df[GROUP_COLUMN] = df[GROUP_COLUMN].map(normalize_group_code)
     for c in SCORE_COLUMNS:
         df[c] = _to_number(df[c]).fillna(0)
     df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
     return df.reset_index(drop=True)
 
 
-def build_row(user_name, inputs: Inputs, scores: Scores, now=None):
+def build_row(user_name, inputs: Inputs, scores: Scores, now=None, group=""):
     """Ligne à ajouter dans la feuille, dans l'ordre de ALL_COLUMNS."""
     now = now or datetime.now()
     values = inputs.to_dict()
@@ -62,7 +65,7 @@ def build_row(user_name, inputs: Inputs, scores: Scores, now=None):
         user_name, now.strftime("%Y-%m-%d"),
         str(scores.eff), str(scores.def_s), str(scores.coh), scores.diag,
         now.strftime("%Y-%m-%d %H:%M:%S"), str(FORMULA_VERSION),
-    ] + [str(values[c]) for c in INPUT_COLUMNS]
+    ] + [str(values[c]) for c in INPUT_COLUMNS] + [normalize_group_code(group)]
 
 
 def ensure_header(sheet):
@@ -74,6 +77,6 @@ def ensure_header(sheet):
         sheet.update(range_name="A1", values=[ALL_COLUMNS])
 
 
-def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None):
+def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None, group=""):
     ensure_header(sheet)
-    sheet.append_row(build_row(user_name, inputs, scores, now), value_input_option="RAW")
+    sheet.append_row(build_row(user_name, inputs, scores, now, group), value_input_option="RAW")

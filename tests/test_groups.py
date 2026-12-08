@@ -1,0 +1,69 @@
+from datetime import date
+
+import pandas as pd
+
+from sunan.groups import (
+    MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
+)
+
+TODAY = date(2026, 12, 8)
+
+
+def _df(rows):
+    """rows : (nom, date, groupe, eff, daily_done)"""
+    df = pd.DataFrame(rows, columns=["Name", "Date", "Group", "Score_Eff", "daily_done"])
+    df["Date"] = pd.to_datetime(df["Date"])
+    df["Score_Def"] = df["Score_Eff"]
+    df["Score_Coh"] = df["Score_Eff"]
+    return df
+
+
+def test_normalize_group_code():
+    assert normalize_group_code("  Fariq   Annour ") == "fariq annour"
+    assert normalize_group_code(None) == ""
+    assert normalize_group_code("x" * 100) == "x" * 40
+
+
+def test_current_group_is_the_one_of_the_latest_measure():
+    df = _df([
+        ("a", "2026-12-01", "nour", 50, "False"),
+        ("a", "2026-12-05", "", 50, "False"),          # a a quitté le groupe
+        ("b", "2026-12-05", "nour", 50, "False"),
+        ("b", "2026-12-05", "Badr", 50, "False"),      # même jour : la dernière ligne l'emporte
+        ("c", "2026-12-07", "NOUR", 50, "False"),
+    ])
+    assert current_groups(df).to_dict() == {"a": "", "b": "badr", "c": "nour"}
+
+
+def test_group_summary_regularity_without_scores():
+    df = _df([
+        ("a", "2026-12-06", "nour", 40, "True"),
+        ("a", "2026-12-07", "nour", 40, "False"),
+        ("a", "2026-12-08", "nour", 40, "True"),
+        ("b", "2026-12-07", "nour", 80, "False"),
+        ("x", "2026-12-08", "autre", 10, "False"),
+    ])
+    s = group_summary(df, " Nour ", TODAY)
+    assert s.code == "nour"
+    assert list(s.members["الاسم"]) == ["a", "b"]
+    assert list(s.members["اليوم"]) == ["✅", "—"]
+    # b n'a pas encore enregistré aujourd'hui : sa série d'hier reste en cours
+    assert list(s.members["أيام متتالية"]) == [3, 1]
+    assert list(s.members["أيام الأسبوع"]) == ["3/7", "1/7"]
+    assert s.active_today == 1 and s.challenges_7 == 2
+    assert s.averages is None                         # 2 membres : pas de moyennes
+    assert not any("Score" in c for c in s.members.columns)
+    assert s.accumulation == round((10 * (0.5 * 3 / 7 + 0.5 * 3 / 7) + 10 * (0.5 / 7 + 0.5 / 7)) / 2, 1)
+
+
+def test_group_averages_once_enough_members():
+    rows = [(f"m{k}", "2026-12-08", "nour", 30 + 20 * k, "False") for k in range(MIN_MEMBERS_FOR_AVERAGES)]
+    s = group_summary(_df(rows), "nour", TODAY)
+    assert s.averages["Score_Eff"] == 50.0
+
+
+def test_no_group_or_unknown_group():
+    df = _df([("a", "2026-12-08", "nour", 40, "False")])
+    assert group_summary(df, "", TODAY) is None
+    assert group_summary(df, "inconnu", TODAY) is None
+    assert group_summary(pd.DataFrame(), "nour", TODAY) is None

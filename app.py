@@ -6,6 +6,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from sunan import storage
+from sunan.groups import (
+    MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
+)
 from sunan.scoring import (
     DAILY_SUNNA_BONUS, DEFAULT_USER_NAME, FOCUS_OPTIONS, INDICATOR_NAMES, NEW_USER_DAYS,
     daily_sunna_for, weekly_challenges, INDICATORS, Inputs, calculate_time_audit, compare_to_cohort,
@@ -115,6 +118,15 @@ with st.sidebar:
     user_name = st.text_input("اسم المستخدم", DEFAULT_USER_NAME)
     clean_user_name = normalize_user_name(user_name)
     user_history = df_all[df_all['Name'] == clean_user_name] if not df_all.empty else df_all
+    my_group = current_groups(df_all).get(clean_user_name, "")
+    # La clé dépend du nom : en changeant de nom, on retrouve le groupe enregistré de cette personne.
+    group_input = st.text_input(
+        "👥 رمز المجموعة (اختياري)", value=my_group, key=f"group_{clean_user_name}",
+        max_chars=MAX_GROUP_CODE_LENGTH,
+        help="اكتب الرمز نفسه مع زملائك لتتابعوا انتظامكم معاً. تنضمّ عند حفظ قياسك، "
+             "ويرى من يعرف الرمز اسمك وانتظامك (لا درجاتك). اتركه فارغاً لمغادرة المجموعة.",
+    )
+    group_code = normalize_group_code(group_input)
 
     st.caption("🌓 لتغيير المظهر: القائمة ⋮ أعلى الصفحة ← Light (فاتح) أو Dark (داكن)")
 
@@ -132,7 +144,7 @@ with st.sidebar:
     idea_focus = st.select_slider("💡 محور التركيز (بن نبي)", options=FOCUS_OPTIONS, value="عالم الأشخاص")
     # L'accumulation n'est plus déclarée : elle est mesurée à partir des jours enregistrés.
     acc = measure_accumulation(user_history['Date'] if not user_history.empty else [])
-    st.metric("🧱 التراكمية (برغوث)", f"{acc.score:g} / 10",
+    st.metric("🧱 التراكمية (برغوث)", f"\u2066{acc.score:g} / 10\u2069",
               help="تُحسب من انتظام حفظ قياساتك: نصفها لعدد أيام الحفظ في آخر 7 أيام، ونصفها لعدد الأيام المتتالية (حتى 7). قياس اليوم محسوب.")
     st.caption(f"🔗 {acc.streak} يوم متتالٍ · 📅 {acc.days_7}/7 أيام هذا الأسبوع")
     if history_error:
@@ -241,7 +253,7 @@ if isinstance(res, dict):
                     st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يتم الحفظ. ({err})")
                 else:
                     try:
-                        storage.append_measure(sheet, clean_user_name, res_inputs, scores)
+                        storage.append_measure(sheet, clean_user_name, res_inputs, scores, group=group_code)
                     except Exception as e:
                         st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                     else:
@@ -321,3 +333,38 @@ elif not df_all.empty:
         st.info("👋 لا توجد بيانات تاريخية لهذا الاسم بعد. اضغط على 'حفظ' لبدء الرسم البياني.")
 else:
     st.warning("⚠️ قاعدة البيانات فارغة حالياً.")
+
+# --- 8. GROUPE ---
+if not history_error:
+    st.markdown("---")
+    st.subheader("👥 مجموعتك")
+    summary = group_summary(df_all, group_code, today)
+    if not group_code:
+        st.caption("اكتب رمز مجموعة في الشريط الجانبي (الرمز نفسه لكل الأعضاء) لتتابعوا انتظامكم وتحديات السُّنّة معاً.")
+    elif summary is None:
+        st.info(f"المجموعة « {group_code} » جديدة: ستُنشأ عند حفظ قياسك، ثم شارك رمزها مع زملائك.")
+    else:
+        if my_group != group_code:
+            st.info(f"ستنضمّ إلى « {group_code} » عند حفظ قياسك القادم.")
+        n = len(summary.members)
+        g1, g2, g3, g4 = st.columns(4)
+        g1.metric("الأعضاء", n)
+        g2.metric("حاضرون اليوم", f"\u2066{summary.active_today}/{n}\u2069")
+        g3.metric("🧱 تراكمية المجموعة", f"\u2066{summary.accumulation:g} / 10\u2069")
+        g4.metric("🏅 تحديات الأسبوع", summary.challenges_7)
+
+        if summary.averages:
+            st.markdown("**متوسط المجموعة** (آخر 5 قياسات لكل عضو، مقارنة بالجيل الرقمي)")
+            cols = st.columns(len(INDICATORS))
+            for col_box, (col, label) in zip(cols, INDICATORS):
+                _, cohort = compare_to_cohort(df_all, None, column=col)
+                avg = summary.averages[col]
+                diff = round(avg - cohort)
+                # Écart à la moyenne du jeu, en nombre : Streamlit choisit la flèche d'après son signe ; rien si nul
+                col_box.metric(label, f"{round(avg)}%", delta=diff or None)
+        else:
+            st.caption(f"تظهر متوسطات الدرجات عند انضمام {MIN_MEMBERS_FOR_AVERAGES} أعضاء على الأقل، "
+                       "حتى لا تُكشف درجة أحد.")
+
+        st.dataframe(summary.members, hide_index=True, width="stretch")
+        st.caption("يُعرض انتظام كل عضو فقط، لا درجاته: المجموعة للتشجيع لا للمنافسة.")

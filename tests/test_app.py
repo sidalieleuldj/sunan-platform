@@ -73,7 +73,7 @@ def test_analyse_save_and_history(fake_sheet):
     assert not at.exception
     assert [m.value for m in at.main.metric] == ["96h", "13 كتاب", "6 ختمة"]
     # Dernière mesure de « سيدي » trop ancienne : seule celle d'aujourd'hui compte
-    assert at.sidebar.metric[0].value == "1.4 / 10"
+    assert at.sidebar.metric[0].value == "\u20661.4 / 10\u2069"
     # Une explication sous chacune des 3 jauges
     assert sum("لماذا هذه النتيجة" in e.label for e in at.expander) == 3
 
@@ -115,7 +115,7 @@ def test_accumulation_is_measured_from_recent_saves(fake_sheet):
     at.sidebar.text_input[0].set_value("سيدي").run()
     assert not at.exception
     # Hier, avant-hier et aujourd'hui : 3 jours consécutifs, 3 jours sur 7 -> 10 * 3/7
-    assert at.sidebar.metric[0].value == "4.3 / 10"
+    assert at.sidebar.metric[0].value == "\u20664.3 / 10\u2069"
     assert any("3 يوم متتالٍ" in c.value for c in at.sidebar.caption)
     _click(at, "تحليل")
     assert not at.exception
@@ -194,3 +194,61 @@ def test_analysis_from_a_previous_day_must_be_redone_before_saving(fake_sheet):
     assert not at.exception
     assert len(fake_sheet.rows) == rows_before          # rien n'a été enregistré
     assert any("أعد التحليل" in e.value for e in at.error)
+
+
+def _group_row(name, day, group, eff="50"):
+    row = dict.fromkeys(storage.ALL_COLUMNS, "")
+    row.update(Name=name, Date=day, Score_Eff=eff, Score_Def=eff, Score_Coh=eff, Diagnosis="x", Group=group)
+    return [row[c] for c in storage.ALL_COLUMNS]
+
+
+def test_join_a_group_by_saving_then_see_it(fake_sheet):
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows.append(_group_row("علي", today, "nour", "70"))
+
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    group_box = [t for t in at.sidebar.text_input if "المجموعة" in t.label][0]
+    assert group_box.value == ""
+    group_box.set_value(" NOUR ").run()
+    assert not at.exception
+    assert any("ستنضمّ إلى « nour »" in i.value for i in at.info)
+    assert any("الأعضاء" == m.label and m.value == "1" for m in at.main.metric)
+
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception
+    assert fake_sheet.rows[-1][-1] == "nour"
+
+    at.run()   # l'historique est relu après la sauvegarde
+    assert any(m.label == "الأعضاء" and m.value == "2" for m in at.main.metric)
+    assert any(m.label == "حاضرون اليوم" and m.value == "\u20662/2\u2069" for m in at.main.metric)
+    assert not any("ستنضمّ" in i.value for i in at.info)
+    # 2 membres : pas de moyennes de scores
+    assert any("3 أعضاء على الأقل" in c.value for c in at.main.caption)
+
+
+def test_saved_group_is_prefilled_and_averages_shown(fake_sheet):
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    for name, eff in (("علي", "40"), ("سيدي", "60"), ("مريم", "80")):
+        fake_sheet.rows.append(_group_row(name, today, "nour", eff))
+
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    group_box = [t for t in at.sidebar.text_input if "المجموعة" in t.label][0]
+    assert group_box.value == "nour"
+    labels = {m.label: m.value for m in at.main.metric}
+    assert labels["الأعضاء"] == "3" and labels["الفعالية"] == "57%"  # سيدي : (40 + 60) / 2 avec sa mesure du 2026-01-01
+    # Jeu entier : علي 40, سيدي 50, مريم 80, autre 60 -> 57.5 ; groupe 56.7 -> écart -1
+    eff = [m for m in at.main.metric if m.label == "الفعالية"][0]
+    assert eff.delta == "-1"
+
+
+def test_new_group_code_is_announced(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    [t for t in at.sidebar.text_input if "المجموعة" in t.label][0].set_value("جديدة").run()
+    assert not at.exception
+    assert any("جديدة: ستُنشأ" in i.value for i in at.info)
