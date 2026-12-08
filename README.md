@@ -60,6 +60,19 @@ Chaque score affiche aussi le détail de son calcul (« 🔍 لماذا هذه �
 
 ---
 
+### 👥 المجموعات (Groupes)
+اكتب رمز مجموعة في الشريط الجانبي (الرمز نفسه لكل الأعضاء) ثم احفظ قياسك لتنضمّ. تعرض المجموعة:
+عدد الأعضاء، الحاضرين اليوم، متوسط التراكمية، تحديات الأسبوع، وجدول انتظام كل عضو.
+لا تُعرض درجات أي عضو: فقط متوسط المجموعة، وابتداءً من 3 أعضاء.
+
+*Un code libre, partagé entre membres (casse et espaces ignorés). On rejoint le groupe en enregistrant
+une mesure avec ce code ; le groupe d'une personne est celui de sa dernière mesure (code vide = quitter).
+Le code est la seule protection : quiconque le connaît voit les noms et la régularité des membres.
+Comme les noms ne sont pas vérifiés, le code n'est jamais prérempli : chacun le saisit à chaque visite.
+La colonne `Group` est ajoutée en fin de feuille ; les anciennes lignes restent valides.*
+
+---
+
 ## 🚀 دليل الاستخدام
 
 1.  **الإدخال (المحاسبة):** قم بضبط المؤشرات في القائمة الجانبية بناءً على أدائك اليومي/الأسبوعي.

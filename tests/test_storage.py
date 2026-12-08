@@ -94,3 +94,13 @@ def test_append_measure_upgrades_header_from_previous_version():
     df = storage.parse_history(sheet.get_all_values())
     assert df.loc[1, "days_recorded"] == "2"
     assert df.loc[0, "days_recorded"] == ""  # anciennes lignes : colonne vide
+
+
+def test_group_is_saved_last_and_normalized():
+    sheet = FakeSheet([storage.ALL_COLUMNS])
+    inputs = Inputs()
+    storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW, group="  Fariq  NOUR ")
+    assert storage.ALL_COLUMNS[-1] == "Group"
+    assert sheet.rows[-1][-1] == "fariq nour"
+    df = storage.parse_history(sheet.get_all_values())
+    assert df.loc[0, "Group"] == "fariq nour"
