@@ -294,6 +294,7 @@ def test_login_button_shown_when_auth_is_configured(fake_sheet, monkeypatch):
 
 def test_logged_in_user_saves_with_account_and_gets_name_and_group_back(fake_sheet, monkeypatch):
     from sunan import auth
+    fake_sheet.rows[0] = storage.ALL_COLUMNS   # en-tête à jour (sinon la sauvegarde le complète et le cache relit)
     at = _auth_app(monkeypatch, "ali@example.com").run()
     assert any("ali@example.com" in c.value for c in at.sidebar.caption)
     at.sidebar.text_input[0].set_value("علي").run()
@@ -305,9 +306,13 @@ def test_logged_in_user_saves_with_account_and_gets_name_and_group_back(fake_she
     saved = dict(zip(storage.ALL_COLUMNS, fake_sheet.rows[-1]))
     assert saved["Account"] == auth.account_id("ali@example.com") and "@" not in "".join(fake_sheet.rows[-1])
 
-    # Nouvelle visite, toujours connecté : nom et groupe repris du compte
-    st.cache_data.clear()
+    # Nouvelle visite, toujours connecté : nom et groupe repris du compte,
+    # grâce au cache partagé (la mesure y a été ajoutée sans relire la feuille)
+    def no_read():
+        raise AssertionError("la feuille ne doit pas être relue après une sauvegarde")
+    monkeypatch.setattr(fake_sheet, "get_all_values", no_read)
     at2 = _auth_app(monkeypatch, "ali@example.com").run()
+    assert not at2.exception
     assert at2.sidebar.text_input[0].value == "علي"
     assert [t for t in at2.sidebar.text_input if "المجموعة" in t.label][0].value == "nour"
 
@@ -319,7 +324,6 @@ def test_name_owned_by_an_account_is_locked_for_others(fake_sheet, monkeypatch):
     fake_sheet.rows.append(_owned_row("علي", today, auth.account_id("ali@example.com"), "nour"))
 
     for email in (None, "intrus@example.com"):
-        st.cache_data.clear()
         at = _auth_app(monkeypatch, email).run()
         at.sidebar.text_input[0].set_value("علي").run()
         assert not at.exception
@@ -333,7 +337,6 @@ def test_name_owned_by_an_account_is_locked_for_others(fake_sheet, monkeypatch):
         assert any("لم يتم الحفظ" in e.value for e in at.error)
 
     # Le propriétaire, lui, voit son historique
-    st.cache_data.clear()
     at = _auth_app(monkeypatch, "ali@example.com").run()
     assert at.sidebar.text_input[0].value == "علي"
     assert not at.sidebar.warning
@@ -377,10 +380,11 @@ def test_new_service_account_key_reopens_the_connection(fake_sheet):
     at.secrets["service_account"] = {"private_key": "a\\nb", "private_key_id": "old"}
     at.run()
     assert fake_sheet.opened["count"] == 1
-    st.cache_data.clear()
     at.secrets["service_account"] = {"private_key": "c\\nd", "private_key_id": "new"}
-    at.run()
-    assert not at.exception
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    _click(at, "تحليل")
+    _click(at, "حفظ")                      # l'écriture utilise la connexion de la nouvelle clé
+    assert not at.exception and any("تم التوثيق" in m.value for m in at.success)
     assert fake_sheet.opened["count"] == 2
 
 
@@ -393,14 +397,15 @@ def test_failed_read_drops_the_cached_connection(fake_sheet, monkeypatch):
     def revoked():
         raise RuntimeError("invalid_grant: Invalid JWT Signature.")
     monkeypatch.setattr(fake_sheet, "get_all_values", revoked)
-    st.cache_data.clear()
+    st.cache_resource.clear()   # cache de l'historique expiré : il faut relire la feuille
     at.run()
     assert any("Invalid JWT" in e.value for e in at.error)
+    opened_after_failure = fake_sheet.opened["count"]
 
     monkeypatch.setattr(fake_sheet, "get_all_values", lambda: rows)   # clé remplacée
     at.run()
     assert not at.exception and not any("Invalid JWT" in e.value for e in at.error)
-    assert fake_sheet.opened["count"] == 2   # nouvelle connexion ouverte
+    assert fake_sheet.opened["count"] == opened_after_failure + 1   # nouvelle connexion ouverte
 
 
 def test_privacy_page_is_public_and_does_not_read_the_sheet(monkeypatch):

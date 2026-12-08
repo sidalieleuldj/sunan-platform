@@ -80,9 +80,14 @@ def ensure_header(sheet):
 
 
 def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None, group="", account=""):
-    """`account` : empreinte du compte connecté (voir auth.account_id), "" si anonyme."""
+    """Enregistre une mesure et retourne la ligne écrite.
+
+    `account` : empreinte du compte connecté (voir auth.account_id), "" si anonyme.
+    """
     ensure_header(sheet)
-    sheet.append_row(build_row(user_name, inputs, scores, now, group, account), value_input_option="RAW")
+    row = build_row(user_name, inputs, scores, now, group, account)
+    sheet.append_row(row, value_input_option="RAW")
+    return row
 
 
 def account_row_numbers(rows, account, owned=None):
