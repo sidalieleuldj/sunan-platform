@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import re
 import io
 
 import pandas as pd
@@ -153,3 +154,54 @@ def test_report_monthly_section():
     assert "(-18.5)" in text and "(+0.0)" not in text   # écart avec novembre ; aucun écart nul affiché
     no_month, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0))
     assert "الأيام المحفوظة" in text and "الأيام المحفوظة" not in no_month
+
+
+_ARABIC = re.compile(r"[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]")
+
+
+def test_english_report_is_in_english_left_to_right():
+    from sunan import badges
+    from sunan.monthly import monthly_review
+    hist = _history(40)
+    hist["daily_done"] = "False"
+    i = Inputs(daily_sunna=daily_sunna_for(DAY).id, daily_done=True, d_hours=6, projects=2)
+    s = compute_scores(i)
+    state = badges.badge_status([DAY - timedelta(days=d) for d in range(1, 8)], DAY)
+    text, _ = _text(build_report("Sidi", DAY, i, s, ACC, 2, daily_trend(hist), badges=state,
+                                 monthly=monthly_review(hist, DAY), lang="en"))
+    assert "Measurement report" in text and "Effectiveness" in text and "Why these scores?" in text
+    assert "December 2026 review (compared with November 2026)" in text
+    assert "Seed of steadfastness" in text or "Earned:" in text
+    assert "Today's sunna:" in text and "Rescue plan" in text
+    assert f"{s.eff:.0f} / 100" in text and "4.3 / 10" in text and "7 / 8 · 88%" in text
+    assert not _ARABIC.search(text), [line for line in text.splitlines() if _ARABIC.search(line)]
+    # Libellé au début de la ligne (à gauche), valeur à la fin
+    assert any(line.startswith("Date") and line.endswith("2026-12-08") for line in text.splitlines())
+
+
+@pytest.mark.parametrize("diag", [DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE])
+def test_every_diagnosis_renders_in_english(diag):
+    text, _ = _text(build_report("a", DAY, Inputs(), Scores(10, 20, 30, diag), ACC, 0, None, lang="en"))
+    assert not _ARABIC.search(text)
+    assert "\ufe0f" not in text and "( " not in text      # emoji retiré entièrement, sans espace orphelin
+
+
+def test_english_group_report_keeps_member_names():
+    df = _group_df()
+    summary = group_summary(df, "nour", DAY)
+    text, _ = _text(build_group_report("nour", DAY, summary, member_days(df, "nour", DAY), leader="سيدي", lang="en"))
+    assert "Group report" in text and "Members' regularity" in text and "Present today" in text
+    assert "12 / 15" in text and "02/12 – 08/12" in text and "91" not in text
+    assert "مريم" in text and "يوسف" in text         # les noms restent tels quels
+    names_removed = re.sub(r"(مريم|يوسف|سيدي)", "", text)
+    assert not _ARABIC.search(names_removed)
+
+
+def test_history_csv_in_english():
+    from sunan.scoring import FOCUS_OPTIONS
+    df = pd.DataFrame([{"Date": pd.Timestamp(DAY), "Score_Eff": 40.0, "Diagnosis": DIAG_WASTE,
+                        "idea_focus": FOCUS_OPTIONS[2], "daily_done": "True"}])
+    back = pd.read_csv(io.BytesIO(storage.history_csv(df, "en")), encoding="utf-8-sig", dtype=str)
+    assert list(back.columns) == ["Date", "Effectiveness", "Diagnosis", "Focus", "Sunna done"]
+    assert back.loc[0, "Date"] == "2026-12-08" and back.loc[0, "Focus"] == "World of ideas"
+    assert not _ARABIC.search(back.loc[0, "Diagnosis"])
