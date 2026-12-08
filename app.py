@@ -289,11 +289,13 @@ def show_leader_dashboard(code):
                  "Nobody's scores appear here: the leader's panel is for following participation and encouraging only."))
     # Rapport PDF du groupe, généré seulement au clic
     summary_now = group_summary(df_all, code, today)
+    report_lang = i18n.lang()   # le rapport est construit hors du fil de la session : langue figée ici
     st.download_button(
-        T("📄 تقرير المجموعة (PDF)", "📄 Group report (PDF, Arabic)"), on_click="ignore", width="stretch", mime="application/pdf",
+        T("📄 تقرير المجموعة (PDF)", "📄 Group report (PDF)"), on_click="ignore", width="stretch", mime="application/pdf",
         data=lambda: report.build_group_report(code, today, summary_now, days,
-                                               leader=auth.account_name(df_all, account.id) if account else None),
-        file_name=f"sunan-group-{today.isoformat()}.pdf",
+                                               leader=auth.account_name(df_all, account.id) if account else None,
+                                               lang=report_lang),
+        file_name=f"sunan-group-{today.isoformat()}{'-en' if report_lang == 'en' else ''}.pdf",
         help=T("ملخص المجموعة لمشاركته: الانتظام، المشاركة اليومية، هدف الأسابيع الأربعة، ومن يحتاج تشجيعاً. بلا درجات فردية.",
                "A group summary to share: regularity, daily participation, the four-week goal and who needs encouragement. "
                "No individual scores."),
@@ -617,6 +619,7 @@ with tab_today:
 
             # Rapport PDF généré seulement au clic (fonction passée à `data`) : rien n'est calculé sinon
             report_history = user_history
+            report_lang = i18n.lang()   # le rapport est construit hors du fil de la session : langue figée ici
 
             def make_report():
                 return report.build_report(
@@ -626,13 +629,14 @@ with tab_today:
                     badges=badges.badge_status(list(report_history['Date']) if not report_history.empty else [],
                                                res.get("date", today)),
                     monthly=monthly.monthly_review(report_history, res.get("date", today)),
+                    lang=report_lang,
                 )
 
             st.download_button(
-                T("📄 تحميل التقرير (PDF)", "📄 Download the report (PDF, Arabic)"), data=make_report, on_click="ignore", width="stretch",
-                file_name=f"sunan-{res.get('date', today).isoformat()}.pdf", mime="application/pdf",
+                T("📄 تحميل التقرير (PDF)", "📄 Download the report (PDF)"), data=make_report, on_click="ignore", width="stretch",
+                file_name=f"sunan-{res.get('date', today).isoformat()}{'-en' if report_lang == 'en' else ''}.pdf", mime="application/pdf",
                 help=T("نتائج هذا التحليل، تفسيرها، انتظامك وشاراتك، ومسارك خلال آخر 30 يوماً.",
-                       "This analysis, its explanation, your regularity and badges, and your last 30 days (report in Arabic)."),
+                       "This analysis, its explanation, your regularity and badges, and your last 30 days."),
             )
 
             if st.button(T("💾 حفظ في الأرشيف الحضاري", "💾 Save to the archive"), type="primary", width="stretch"):
@@ -681,6 +685,7 @@ with tab_path:
         st.subheader(T("📊 موقعك مقارنة بالجيل الرقمي", "📊 Where you stand in the digital generation"))
 
         u_df = user_history.copy()   # vide si le nom est protégé par un autre compte
+        csv_lang = i18n.lang()      # export construit hors du fil de la session : langue figée ici
         my_avg, avg_cohort = compare_to_cohort(df_all, clean_user_name)
         if name_locked:
             my_avg = None
@@ -751,7 +756,7 @@ with tab_path:
                 st.dataframe(table, width="stretch")
             # Export de toutes les mesures de ce nom (les mêmes données que le graphique, sans l'empreinte du compte)
             st.download_button(
-                T("⬇️ تحميل سجلي (CSV)", "⬇️ Download my history (CSV, Arabic headers)"), data=lambda: storage.history_csv(u_df),
+                T("⬇️ تحميل سجلي (CSV)", "⬇️ Download my history (CSV)"), data=lambda: storage.history_csv(u_df, csv_lang),
                 on_click="ignore",
                 file_name=f"sunan-history-{today.isoformat()}.csv", mime="text/csv",
                 help=T("كل قياساتك المحفوظة بهذا الاسم مع إجاباتك، في ملف يفتحه Excel أو Google Sheets.",

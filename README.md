@@ -127,9 +127,10 @@ Il repose sur la régularité déjà affichée dans le tableau des membres : rie
 
 - La barre latérale propose **العربية / English** (en haut). Le choix est gardé dans l'adresse : un lien
   `…/?lang=en` ouvre directement l'interface anglaise, de gauche à droite.
-- Ce qui est traduit : toute l'interface (textes, graphiques, diagnostics, sunnas, badges, mois) et le rappel `.ics`.
-- Ce qui reste en arabe : les données enregistrées dans la feuille, le rapport PDF et les en-têtes du CSV,
-  pour que l'historique reste le même quelle que soit la langue choisie.
+- Ce qui est traduit : toute l'interface (textes, graphiques, diagnostics, sunnas, badges, mois), le rappel `.ics`,
+  les rapports PDF (personnel et du groupe, mis en page de gauche à droite) et l'export CSV (en-têtes, diagnostic, focus).
+- Ce qui reste en arabe : les données enregistrées dans la feuille, pour que l'historique reste le même quelle que
+  soit la langue choisie, et les noms des personnes.
 - Code : `sunan/i18n.py`. `T("…", "…")` écrit un texte de l'interface dans les deux langues, là où il est
   affiché ; `tr(…)` traduit les textes du domaine définis en arabe ailleurs (dictionnaire `EN`). Le test
   `test_english_interface_has_no_arabic_left` vérifie qu'aucun texte arabe ne reste affiché en anglais
@@ -182,7 +183,7 @@ relire. Une modification faite directement dans la feuille apparaît donc dans l
 ### ⬇️ Export CSV / تحميل السجل
 
 Sous le parcours historique, « ⬇️ تحميل سجلي (CSV) » télécharge toutes les mesures du nom affiché
-(dates, scores, diagnostic, réponses, code de groupe), avec des en-têtes en arabe, encodé en UTF-8 avec BOM
+(dates, scores, diagnostic, réponses, code de groupe), avec des en-têtes dans la langue de l'interface, encodé en UTF-8 avec BOM
 pour qu'Excel affiche l'arabe correctement. L'empreinte du compte n'est pas exportée ; un nom protégé par
 un autre compte n'a ni historique ni export.
 
@@ -192,7 +193,9 @@ Après une analyse, le bouton « 📄 تحميل التقرير (PDF) » téléc
 cycle civilisationnel, audit du temps, détail de chaque score, régularité (accumulation, série, défis), badges
 (obtenus et prochains),
 sunna du jour, courbe des 30 derniers jours et plan d'action. Le PDF n'est généré qu'au clic.
-L'arabe est mis en forme avec `fpdf2` + `uharfbuzz` et la police Amiri incluse dans le dépôt.
+Le rapport suit la langue de l'interface : en arabe de droite à gauche, en anglais de gauche à droite
+(`build_report(..., lang="en")`). L'arabe est mis en forme avec `fpdf2` + `uharfbuzz` et la police Amiri incluse
+dans le dépôt ; chaque cellule est mise en forme selon son contenu (un nom arabe dans un rapport anglais reste lisible).
 
 **Rapport du groupe** : dans « 👑 لوحة مشرف المجموعة », le responsable télécharge « 📄 تقرير المجموعة (PDF) » à
 partager avec le groupe : résumé (membres, présents, accumulation, objectif de la semaine, moyennes du groupe

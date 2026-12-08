@@ -115,9 +115,12 @@ EN = {
 _WITH_FACTOR = re.compile(r"^(.*) (\(×[0-9.]+\))$")
 
 
-def tr(text):
-    """Traduction d'un texte du domaine (inchangé en arabe, ou s'il n'est pas dans le dictionnaire)."""
-    if not is_en() or not isinstance(text, str):
+def tr(text, lang=None):
+    """Traduction d'un texte du domaine (inchangé en arabe, ou s'il n'est pas dans le dictionnaire).
+
+    `lang` force la langue (rapport PDF construit hors du fil de la session) ; par défaut, celle de la session.
+    """
+    if (lang or globals()["lang"]()) != "en" or not isinstance(text, str):
         return text
     if text in EN:
         return EN[text]

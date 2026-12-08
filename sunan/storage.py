@@ -174,6 +174,16 @@ EXPORT_COLUMNS = [
     ("team", "عمل جماعي"), ("daily_sunna", "سُنّة اليوم"), ("daily_done", "أُنجزت السُّنّة"),
     (GROUP_COLUMN, "رمز المجموعة"), ("Formula_Version", "نسخة المعادلة"),
 ]
+EXPORT_LABELS_EN = {
+    "Date": "Date", "Timestamp": "Time", "Score_Eff": "Effectiveness", "Score_Def": "Immunity",
+    "Score_Coh": "Cohesion", "Diagnosis": "Diagnosis", "idea_focus": "Focus", "accumulation": "Accumulation",
+    "days_recorded": "Days recorded", "d_hours": "Browsing hours", "p_ratio": "Production ratio",
+    "projects": "Completed projects", "quality": "Output quality", "orig": "Original posts", "replies": "Replies",
+    "emotion": "Composure", "align": "Clarity of purpose", "team": "Teamwork", "daily_sunna": "Today's sunna",
+    "daily_done": "Sunna done", GROUP_COLUMN: "Group code", "Formula_Version": "Formula version",
+}
+# Colonnes dont les valeurs sont des textes du domaine, traduits dans l'export anglais
+_TRANSLATED_VALUES = ("Diagnosis", "idea_focus")
 # Un tableur exécute une cellule texte qui commence par l'un de ces caractères (injection CSV).
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -185,13 +195,23 @@ def _csv_safe(value):
     return value
 
 
-def history_csv(user_df):
-    """Octets CSV (UTF-8 avec BOM, pour Excel) des mesures d'une personne, de la plus ancienne à la plus récente."""
-    cols = [(c, label) for c, label in EXPORT_COLUMNS if c in user_df.columns]
+def history_csv(user_df, lang="ar"):
+    """Octets CSV (UTF-8 avec BOM, pour Excel) des mesures d'une personne, de la plus ancienne à la plus récente.
+
+    En anglais (`lang="en"`), les en-têtes, le diagnostic et le focus sont traduits ; le reste est inchangé.
+    """
+    from .i18n import tr
+
+    en = lang == "en"
+    cols = [(c, EXPORT_LABELS_EN[c] if en else label) for c, label in EXPORT_COLUMNS if c in user_df.columns]
     out = user_df.sort_values("Date", na_position="first", kind="stable")[[c for c, _ in cols]].copy()
+    if "Date" in out:
+        out["Date"] = pd.to_datetime(out["Date"], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
+    if en:
+        for col in _TRANSLATED_VALUES:
+            if col in out:
+                out[col] = out[col].map(lambda v: tr(v, "en"))
     out.columns = [label for _, label in cols]
-    if "التاريخ" in out:
-        out["التاريخ"] = pd.to_datetime(out["التاريخ"], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
     for col in out.columns:
         if not pd.api.types.is_numeric_dtype(out[col]):
             out[col] = out[col].map(_csv_safe)
