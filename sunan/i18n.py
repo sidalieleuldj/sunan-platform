@@ -11,6 +11,8 @@ import re
 import threading
 
 LANGUAGES = {"ar": "العربية", "en": "English"}
+# Verset de l'en-tête (Fâtir 35:43), cité en arabe dans les deux langues ; l'anglais ajoute une traduction.
+HERO_VERSE = "﴿ فَلَن تَجِدَ لِسُنَّتِ اللَّهِ تَبْدِيلًا ۖ وَلَن تَجِدَ لِسُنَّتِ اللَّهِ تَحْوِيلًا ﴾"
 DEFAULT = "ar"
 
 _state = threading.local()

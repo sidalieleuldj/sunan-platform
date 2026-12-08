@@ -34,68 +34,91 @@ st.set_page_config(page_title=T("منصة السُّنَن الرقمية", "Sun
 # Changer de thème dans le menu ⋮ ne relance pas ce script : aucune couleur ne doit donc
 # dépendre du thème ici. Les textes des graphiques prennent la couleur du thème actif
 # (thème Plotly de Streamlit), et les couleurs ci-dessous sont lisibles sur les deux fonds.
-SERIES_COLORS = ["#257de0", "#f47230", "#00b894"]  # palette validée daltonisme, clair et sombre
-GAUGE_BAR = "#2e8b57"
+SERIES_COLORS = ["#a8327f", "#e69b00", "#2a9d8f"]  # prune, ambre, sarcelle : lisibles sur fond clair et sombre
+GAUGE_BAR = "#a8327f"
+PLUM, PLUM_DARK, AMBER, CREAM = "#6d0051", "#4a0037", "#ffb300", "#fee8ba"
+# Motif d'étoiles à huit branches, très discret, en fond de page (gris translucide : clair et sombre)
+PATTERN = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E"
+           "%3Cg fill='none' stroke='rgba(128,128,128,0.10)' stroke-width='1'%3E%3Crect x='18' y='18' width='20' height='20'/%3E"
+           "%3Crect x='18' y='18' width='20' height='20' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E\")")
 
 st.markdown(f"""
 <style>
     html, body, [class*="css"] {{ text-align: {ALIGN}; }}
     .stMarkdown, p, h1, h2, h3, h4, label, .stAlert, ul, ol, li {{ text-align: {ALIGN} !important; direction: {DIR} !important; }}
     .block-container {{ padding-top: 3.6rem; max-width: 1180px; }}
+    .stApp {{ background-image: {PATTERN}; }}
 
-    /* Cartes : fonds et ombres translucides, lisibles sur les thèmes clair et sombre */
-    [data-testid="stMetric"] {{ background: rgba(128,128,128,0.07); border: 1px solid rgba(128,128,128,0.16);
-        border-radius: 18px; padding: 14px 18px; }}
-    [class*="st-key-card"] {{ background: rgba(128,128,128,0.045); box-shadow: 0 6px 24px rgba(0,0,0,0.05); }}
+    /* Titres de section : texte en Amiri suivi d'une barre ambre */
+    .stMain h3 {{ font-weight: 700 !important; display: flex; align-items: center; gap: 14px; }}
+    .stMain h3::after {{ content: ""; flex: 1; min-width: 40px; height: 7px; border-radius: 2px; background: {AMBER}; }}
+
+    /* Cartes : fond translucide (clair et sombre), liseré ambre en haut */
+    [data-testid="stMetric"] {{ background: rgba(128,128,128,0.06); border: 1px solid rgba(128,128,128,0.16);
+        border-top: 3px solid {AMBER}; border-radius: 6px; padding: 12px 16px; }}
+    [class*="st-key-card"] {{ background: rgba(128,128,128,0.04); border-top: 4px solid {AMBER} !important;
+        box-shadow: 0 4px 18px rgba(0,0,0,0.05); }}
     [class*="st-key-card"] h3, [class*="st-key-card"] h4 {{ margin-top: 0; padding-top: 0; }}
-    h3 {{ font-weight: 800 !important; }}
 
-    /* En-tête */
-    .hero {{ position: relative; overflow: hidden; border-radius: 26px; padding: 30px 34px 26px; margin-bottom: 1.4rem;
-        background: radial-gradient(circle at 12% 20%, rgba(212,173,85,0.45) 0, transparent 38%),
-                    linear-gradient(135deg, #0f4c32 0%, #1f7a4d 55%, #2c9a6a 100%);
-        box-shadow: 0 14px 36px rgba(15,76,50,0.28); }}
-    .hero::after {{ content: ""; position: absolute; left: -60px; bottom: -80px; width: 260px; height: 260px;
-        border-radius: 50%; border: 36px solid rgba(255,255,255,0.07); }}
-    .hero h1 {{ color: #fff !important; margin: 0; padding: 0; font-weight: 800; font-size: 2.15rem; line-height: 1.35; }}
-    .hero p.sub {{ color: rgba(255,255,255,0.86) !important; margin: 4px 0 16px; font-size: 1.05rem; }}
-    .chips {{ display: flex; flex-wrap: wrap; gap: 8px; direction: {DIR}; position: relative; z-index: 1; }}
-    .chip {{ background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.28); color: #fff;
-        border-radius: 999px; padding: 4px 14px; font-size: 0.92rem; font-weight: 600; }}
+    /* En-tête : bandeau prune, verset dans un cartouche crème, filet ambre */
+    .hero {{ position: relative; overflow: hidden; border-radius: 8px; margin-bottom: 1.4rem; direction: {DIR};
+        display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 26px 30px 24px;
+        background: linear-gradient(135deg, {PLUM_DARK} 0%, {PLUM} 60%, #86105f 100%);
+        border-bottom: 6px solid {AMBER}; box-shadow: 0 10px 28px rgba(74,0,55,0.28); }}
+    .hero::after {{ content: ""; position: absolute; inset: 0; background-image: {PATTERN.replace("128,128,128,0.10", "255,255,255,0.07")};
+        pointer-events: none; }}
+    .hero .title {{ flex: 1 1 300px; position: relative; z-index: 1; }}
+    .hero h1 {{ color: #fff !important; margin: 0; padding: 0; font-weight: 700; font-size: 2.3rem; line-height: 1.4; }}
+    .hero p.sub {{ color: rgba(255,255,255,0.88) !important; margin: 2px 0 14px; font-size: 1.05rem; }}
+    .hero .verse {{ flex: 1 1 340px; position: relative; z-index: 1; background: {CREAM}; color: {PLUM} !important;
+        border: 2px solid {AMBER}; border-radius: 999px; padding: 12px 26px; text-align: center !important;
+        font-family: "Amiri", serif; font-size: 1.3rem; line-height: 1.9; }}
+    .hero .verse small {{ display: block; font-family: "Cairo", sans-serif; font-size: 0.78rem; line-height: 1.5; color: #7a5a1a; }}
+    .chips {{ display: flex; flex-wrap: wrap; gap: 8px; direction: {DIR}; }}
+    .chip {{ background: rgba(255,179,0,0.16); border: 1px solid rgba(255,179,0,0.7); color: #fff;
+        border-radius: 3px; padding: 3px 12px; font-size: 0.9rem; font-weight: 600; }}
 
     @media (max-width: 640px) {{
-        .hero {{ padding: 22px 20px 18px; border-radius: 20px; }}
-        .hero h1 {{ font-size: 1.5rem; }}
+        .hero {{ padding: 20px 18px 18px; gap: 14px; }}
+        .hero h1 {{ font-size: 1.6rem; }}
         .hero p.sub {{ font-size: 0.95rem; }}
-        .chip {{ font-size: 0.82rem; padding: 3px 10px; }}
+        .hero .verse {{ border-radius: 18px; font-size: 1.1rem; padding: 10px 16px; }}
+        .chip {{ font-size: 0.82rem; padding: 2px 9px; }}
+        .stTabs [data-testid="stTab"] {{ padding: 8px 10px !important; }}
+        .stTabs [data-testid="stTab"] p {{ font-size: 0.9rem !important; }}
     }}
 
     /* Barre latérale */
-    .brand {{ display: flex; align-items: center; gap: 12px; direction: {DIR}; margin: -8px 0 8px; }}
-    .brand .logo {{ width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 26px;
-        background: linear-gradient(135deg, #1f7a4d, #2c9a6a); box-shadow: 0 6px 16px rgba(31,122,77,0.3); }}
-    .brand b {{ display: block; font-size: 1.15rem; font-weight: 800; }}
+    .brand {{ display: flex; align-items: center; gap: 12px; direction: {DIR}; margin: -8px 0 8px;
+        padding-bottom: 10px; border-bottom: 4px solid {AMBER}; }}
+    .brand .logo {{ width: 48px; height: 48px; border-radius: 50% 50% 8px 8px; display: grid; place-items: center; font-size: 26px;
+        background: linear-gradient(160deg, #86105f, {PLUM_DARK}); border: 2px solid {AMBER}; }}
+    .brand b {{ display: block; font-size: 1.2rem; font-weight: 700; font-family: "Amiri", serif; }}
     .brand small {{ opacity: 0.65; }}
-    [data-testid="stSidebar"] h3 {{ font-size: 1.05rem !important; padding-bottom: 0.2rem; }}
-    .sunna-card {{ border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; line-height: 1.8;
-        background: linear-gradient(135deg, rgba(212,173,85,0.24), rgba(212,173,85,0.07));
-        border: 1px solid rgba(212,173,85,0.55); }}
+    [data-testid="stSidebar"] h3 {{ font-size: 1.1rem !important; padding-bottom: 0.2rem; }}
+    [data-testid="stSidebar"] hr {{ border: none; height: 3px; background: rgba(255,179,0,0.55); }}
+    .sunna-card {{ border-radius: 6px; padding: 12px 16px; margin-bottom: 10px; line-height: 1.8;
+        background: rgba(254,232,186,0.55); color: #2b2228; border-inline-start: 5px solid {AMBER}; }}
 
-    /* Onglets en pilules */
+    /* Onglets : barre de navigation prune, onglet actif en ambre */
     .stTabs {{ direction: {DIR}; }}
     .stTabs [data-testid="stPlotlyChart"], .stTabs [data-testid="stDataFrame"] {{ direction: ltr; }}
-    .stTabs [data-baseweb="tab-list"] {{ gap: 8px; margin-bottom: 0.6rem; }}
-    .stTabs [data-baseweb="tab"] p {{ font-weight: 700; font-size: 1rem; }}
-    .stTabs [data-baseweb="tab"] {{ border-radius: 999px !important; padding: 6px 18px; background: rgba(128,128,128,0.09); height: auto; }}
-    .stTabs [aria-selected="true"] {{ background: rgba(31,122,77,0.18); }}
-    .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{ display: none; }}
+    .stTabs [role="tablist"] {{ gap: 2px; margin-bottom: 0.8rem; padding: 0 4px; background: {PLUM};
+        border-bottom: 4px solid {AMBER}; border-radius: 6px 6px 0 0; box-shadow: none; }}
+    .stTabs [role="tablist"]::before, .stTabs [role="tablist"]::after {{ display: none; }}
+    .stTabs [data-testid="stTab"] {{ border: none !important; box-shadow: none !important; border-radius: 0 !important;
+        padding: 10px 20px; height: auto; background: transparent; }}
+    .stTabs [data-testid="stTab"]::before, .stTabs [data-testid="stTab"]::after {{ display: none !important; }}
+    .stTabs [data-testid="stTab"] p {{ font-weight: 700; font-size: 1rem; color: #fff !important; }}
+    .stTabs [data-testid="stTab"]:hover {{ background: rgba(255,255,255,0.12); }}
+    .stTabs [data-testid="stTab"][aria-selected="true"] {{ background: {AMBER} !important; }}
+    .stTabs [data-testid="stTab"][aria-selected="true"] p {{ color: #2b2228 !important; }}
 
     /* Rappel du jour */
-    .reminder {{ display: flex; gap: 14px; align-items: center; direction: {DIR}; border-radius: 18px; padding: 14px 18px;
-        margin: -0.4rem 0 1rem; background: linear-gradient(135deg, rgba(244,114,48,0.20), rgba(244,114,48,0.06));
-        border: 1px solid rgba(244,114,48,0.5); }}
-    .reminder.calm {{ background: linear-gradient(135deg, rgba(37,125,224,0.16), rgba(37,125,224,0.05));
-        border-color: rgba(37,125,224,0.45); }}
+    .reminder {{ display: flex; gap: 14px; align-items: center; direction: {DIR}; border-radius: 6px; padding: 14px 18px;
+        margin: -0.4rem 0 1rem; background: rgba(255,179,0,0.16); border: 1px solid rgba(255,179,0,0.6);
+        border-inline-start: 6px solid {AMBER}; }}
+    .reminder.calm {{ background: rgba(168,50,127,0.12); border-color: rgba(168,50,127,0.45); border-inline-start-color: #a8327f; }}
     .reminder .icon {{ font-size: 1.9rem; line-height: 1; }}
     .reminder b {{ display: block; font-size: 1.05rem; }}
     .reminder span {{ opacity: 0.8; font-size: 0.92rem; }}
@@ -103,21 +126,23 @@ st.markdown(f"""
     /* Accueil avant la première analyse */
     .step {{ font-size: 2rem; line-height: 1; margin-bottom: 6px; }}
 
-    /* Plan d'action (couleur dorée translucide) */
-    .challenge-box {{ background: linear-gradient(135deg, rgba(212,173,85,0.22), rgba(212,173,85,0.06));
-        border-radius: 20px; padding: 20px 22px; border: 1px solid rgba(212,173,85,0.6); margin: 8px 0 16px; }}
+    /* Plan d'action */
+    .challenge-box {{ background: rgba(254,232,186,0.18); border-radius: 6px; padding: 18px 22px;
+        border: 1px solid rgba(255,179,0,0.55); border-top: 5px solid {AMBER}; margin: 8px 0 16px; }}
     .challenge-box h3 {{ margin-top: 0; }}
-    .note-item {{ background: rgba(128,128,128,0.08); border-radius: 12px; padding: 8px 12px; margin-top: 8px;
+    .note-item {{ background: rgba(128,128,128,0.08); border-radius: 6px; padding: 8px 12px; margin-top: 8px;
+                  border-inline-start: 3px solid rgba(168,50,127,0.6);
                   white-space: pre-wrap; unicode-bidi: plaintext; text-align: start !important; }}
     .note-item .when {{ display: block; opacity: 0.7; font-size: 0.85em; }}
-    .task-item {{ background: rgba(128,128,128,0.08); border-radius: 12px; padding: 8px 12px; margin-top: 8px; }}
+    .task-item {{ background: rgba(128,128,128,0.08); border-radius: 6px; padding: 8px 12px; margin-top: 8px;
+                  border-inline-start: 3px solid {AMBER}; }}
 
     /* Résumé anglais de la page de confidentialité : de gauche à droite */
     .st-key-privacy_en .stMarkdown, .st-key-privacy_en p, .st-key-privacy_en h2, .st-key-privacy_en ul, .st-key-privacy_en li {{ direction: ltr !important; text-align: left !important; }}
 
     /* Cycle de vie */
-    .cycle-bar {{ width: 100%; height: 16px; background-color: rgba(128, 128, 128, 0.18); border-radius: 999px; margin-top: 10px; overflow: hidden; direction: {DIR}; }}
-    .cycle-fill {{ height: 100%; border-radius: 999px; transition: width 1s ease-in-out; }}
+    .cycle-bar {{ width: 100%; height: 16px; background-color: rgba(128, 128, 128, 0.18); border-radius: 3px; margin-top: 10px; overflow: hidden; direction: {DIR}; }}
+    .cycle-fill {{ height: 100%; border-radius: 3px; transition: width 1s ease-in-out; }}
     .cycle-steps {{ display: flex; justify-content: space-between; direction: {DIR}; font-size: 0.85rem; opacity: 0.75; margin-top: 6px; }}
     .cycle-steps .on {{ opacity: 1; font-weight: 800; }}
 </style>
@@ -167,11 +192,11 @@ def create_gauge(value, title):
     fig = go.Figure(go.Indicator(
         mode = "gauge+number", value = value,
         domain = {'x': [0, 1], 'y': [0, 1]},
-        title = {'text': title, 'font': {'size': 20, 'color': "#c9a44c", 'family': "Cairo"}},
+        title = {'text': title, 'font': {'size': 22, 'color': "#e69b00", 'family': "Amiri"}},
         gauge = {
             'axis': {'range': [None, 100], 'tickwidth': 1},
             'bar': {'color': GAUGE_BAR},
-            'bgcolor': "rgba(0,0,0,0)", 'borderwidth': 2, 'bordercolor': "#c9a44c",
+            'bgcolor': "rgba(0,0,0,0)", 'borderwidth': 2, 'bordercolor': "#e69b00",
             'steps': [{'range': [0, 45], 'color': 'rgba(255, 69, 0, 0.2)'}, {'range': [45, 75], 'color': 'rgba(255, 215, 0, 0.2)'}, {'range': [75, 100], 'color': 'rgba(30, 86, 49, 0.2)'}],
         }))
     fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'family': "Cairo"}, height=220, margin=dict(l=30, r=30, t=40, b=20))
@@ -312,10 +337,12 @@ def show_hero(name, streak, n_badges, day):
     chips.insert(0, f"🏅 \u2066{n_badges}/{len(badges.ALL_BADGES)}\u2069 " + T("شارات", "badges"))
     named = name and name != DEFAULT_USER_NAME
     hello = (T(f"أهلاً {html.escape(name)}، ", f"Welcome, {html.escape(name)}. ") if named else "")
+    verse = (f'<div class="verse" lang="ar" dir="rtl">{i18n.HERO_VERSE}'
+             f'<small>{T("[فاطر: 43]", "“You will never find any change in the way of God, nor any alteration.” (Fatir 35:43)")}</small></div>')
     st.markdown(
-        f'<div class="hero"><h1>🕌 {T("منصة السُّنَن الرقمية", "Sunan Digital Platform")}</h1>'
+        f'<div class="hero"><div class="title"><h1>{T("منصة السُّنَن الرقمية", "Sunan Digital Platform")}</h1>'
         f'<p class="sub">{hello}{T("قِس فعاليتك ومناعتك وتماسكك، وابنِ على عمل الأمس.", "Measure your effectiveness, immunity and cohesion, and build on yesterday’s work.")}</p>'
-        f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>',
+        f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>{verse}</div>',
         unsafe_allow_html=True,
     )
 
@@ -673,7 +700,7 @@ with tab_today:
 
         with col_r:
             axes = [tr("الفعالية"), tr("المناعة"), tr("التماسك")]
-            fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=axes + axes[:1], fill='toself', fillcolor='rgba(30, 86, 49, 0.2)', line=dict(color='#c9a44c', width=4)))
+            fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=axes + axes[:1], fill='toself', fillcolor='rgba(168, 50, 127, 0.22)', line=dict(color='#ffb300', width=4)))
             fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"),
                               height=300, margin=dict(l=80, r=80, t=30, b=30))
             st.plotly_chart(fig, width="stretch")

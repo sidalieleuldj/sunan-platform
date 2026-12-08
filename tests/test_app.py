@@ -8,7 +8,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from sunan import auth, storage
+from sunan import auth, i18n, storage
 from sunan.scoring import DAILY_SUNNA_BONUS, daily_sunna_for
 from tests.test_storage import FakeSheet
 
@@ -651,7 +651,11 @@ def test_english_interface_has_no_arabic_left(fake_sheet):
     assert any(m.label == "Members" and m.value == "4" for m in at.main.metric)
 
     allowed = {"العربية", "علي", "عمر", "زيد"}
-    leftovers = {w for text in _shown_texts(at._tree) for w in _ARABIC.findall(text)} - allowed
+    # Le verset de l'en-tête est cité en arabe dans les deux langues (traduction anglaise à côté)
+    shown = _shown_texts(at._tree)
+    assert any(i18n.HERO_VERSE in t for t in shown)
+    texts = [t.replace(i18n.HERO_VERSE, "") for t in shown]
+    leftovers = {w for text in texts for w in _ARABIC.findall(text)} - allowed
     assert not leftovers, sorted(leftovers)
 
 
