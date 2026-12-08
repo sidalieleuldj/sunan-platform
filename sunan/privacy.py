@@ -63,7 +63,8 @@ def arabic_text(contact=""):
 
 ### حقوقك
 - **الحذف بنفسك**: بعد الدخول بحساب Google، افتح «🗑️ حذف بياناتي» في الشريط الجانبي لحذف كل ما حفظته بهذا الحساب نهائياً، ويصبح اسمك متاحاً من جديد.
-- **القياسات المحفوظة دون حساب** لا يمكن إثبات صاحبها: لحذفها أو للحصول على نسخة من بياناتك أو تصحيحها، {reach}
+- **نسخة من بياناتك**: زر «⬇️ تحميل سجلي (CSV)» تحت مسارك التاريخي يحمّل كل قياساتك المحفوظة بهذا الاسم.
+- **القياسات المحفوظة دون حساب** لا يمكن إثبات صاحبها: لحذفها أو لتصحيح بياناتك، {reach}
 - الضغط على «خروج» يُنهي اتصالك من هذا المتصفح فقط، ولا يحذف بياناتك المحفوظة.
 
 ### شروط الاستخدام
@@ -103,7 +104,8 @@ Flaticon (font and icon, which receive your IP address like any website).
 
 **Your rights.** Signed in with Google, open "🗑️ حذف بياناتي" (delete my data) in the sidebar to permanently
 delete everything saved with your account; your name becomes free again. Measures saved without an account
-cannot be tied to you: to delete them, or to get a copy of your data or correct it, {reach}.
+cannot be tied to you: to delete them, or to correct your data, {reach}. "⬇️ تحميل سجلي (CSV)" below your history
+downloads a copy of all measures saved under your name.
 
 **Terms.** Free self-reflection tool provided "as is", without warranty. Results are estimates, not a
 judgement of anyone and not medical or psychological advice. Do not enter sensitive data or other

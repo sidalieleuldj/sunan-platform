@@ -499,6 +499,12 @@ elif not df_all.empty:
             table.columns = [label for _, label in INDICATORS]
             table.index = table.index.strftime("%Y-%m-%d")
             st.dataframe(table, width="stretch")
+        # Export de toutes les mesures de ce nom (les mêmes données que le graphique, sans l'empreinte du compte)
+        st.download_button(
+            "⬇️ تحميل سجلي (CSV)", data=lambda: storage.history_csv(u_df), on_click="ignore",
+            file_name=f"sunan-history-{today.isoformat()}.csv", mime="text/csv",
+            help="كل قياساتك المحفوظة بهذا الاسم مع إجاباتك، في ملف يفتحه Excel أو Google Sheets.",
+        )
     elif name_locked:
         st.info("🔒 سجل هذا الاسم محمي بحساب Google.")
     else:

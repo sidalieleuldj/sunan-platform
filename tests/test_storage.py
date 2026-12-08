@@ -181,3 +181,31 @@ def test_concurrent_deletions_never_touch_other_users_rows():
     tb.start()
     ta.join(5); tb.join(5)
     assert [r[0] for r in sheet.rows[1:]] == ["c"]
+
+
+def test_history_csv_is_readable_and_has_no_account():
+    import io
+    import pandas as pd
+    rows = [storage.ALL_COLUMNS,
+            _acc_row("سيدي", "2026-12-02", "A"),
+            _acc_row("سيدي", "2026-12-01", "A")]
+    df = storage.parse_history(rows)
+    data = storage.history_csv(df)
+    assert data.startswith(b"\xef\xbb\xbf")                     # BOM : Excel lit l'arabe correctement
+    back = pd.read_csv(io.BytesIO(data), encoding="utf-8-sig", dtype=str)
+    assert list(back["التاريخ"]) == ["2026-12-01", "2026-12-02"]
+    assert "الفعالية" in back.columns and "رمز المجموعة" in back.columns
+    assert "Account" not in back.columns and "A" not in data.decode("utf-8-sig").split("\n")[1].split(",")
+    assert set(storage.INPUT_COLUMNS) <= {c for c, _ in storage.EXPORT_COLUMNS}   # toutes les entrées du calcul
+    assert len(storage.history_csv(df.iloc[0:0]).decode("utf-8-sig").strip().splitlines()) == 1   # en-tête seul
+
+
+def test_history_csv_neutralizes_formulas_but_keeps_numbers():
+    import io
+    import pandas as pd
+    df = storage.parse_history([storage.ALL_COLUMNS, _acc_row("سيدي", "2026-12-01", "A")])
+    df[storage.GROUP_COLUMN] = "=1+1"
+    df["Score_Eff"] = -3.5
+    back = pd.read_csv(io.BytesIO(storage.history_csv(df)), encoding="utf-8-sig", dtype=str)
+    assert back["رمز المجموعة"][0] == "'=1+1"
+    assert back["الفعالية"][0] == "-3.5"

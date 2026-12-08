@@ -161,3 +161,38 @@ def delete_account(sheet, account):
             deleted += end - start + 1
             numbers = account_row_numbers(sheet.get_all_values(), account, owned)
     return deleted
+
+
+# Export de l'historique d'une personne (CSV lisible dans Excel, en-têtes en arabe).
+# L'empreinte du compte (Account) n'est pas exportée : c'est un identifiant interne.
+EXPORT_COLUMNS = [
+    ("Date", "التاريخ"), ("Timestamp", "الوقت"),
+    ("Score_Eff", "الفعالية"), ("Score_Def", "المناعة"), ("Score_Coh", "التماسك"), ("Diagnosis", "التشخيص"),
+    ("idea_focus", "محور التركيز"), ("accumulation", "التراكمية"), ("days_recorded", "أيام مسجلة"), ("d_hours", "ساعات التصفح"),
+    ("p_ratio", "نسبة الإنتاج"), ("projects", "مشاريع منجزة"), ("quality", "جودة المخرج"),
+    ("orig", "بصمة أصلية"), ("replies", "ردود"), ("emotion", "الاتزان"), ("align", "وضوح الغاية"),
+    ("team", "عمل جماعي"), ("daily_sunna", "سُنّة اليوم"), ("daily_done", "أُنجزت السُّنّة"),
+    (GROUP_COLUMN, "رمز المجموعة"), ("Formula_Version", "نسخة المعادلة"),
+]
+# Un tableur exécute une cellule texte qui commence par l'un de ces caractères (injection CSV).
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value):
+    """Texte rendu inerte dans un tableur (apostrophe devant), nombres et dates inchangés."""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def history_csv(user_df):
+    """Octets CSV (UTF-8 avec BOM, pour Excel) des mesures d'une personne, de la plus ancienne à la plus récente."""
+    cols = [(c, label) for c, label in EXPORT_COLUMNS if c in user_df.columns]
+    out = user_df.sort_values("Date", na_position="first", kind="stable")[[c for c, _ in cols]].copy()
+    out.columns = [label for _, label in cols]
+    if "التاريخ" in out:
+        out["التاريخ"] = pd.to_datetime(out["التاريخ"], errors="coerce").dt.strftime("%Y-%m-%d").fillna("")
+    for col in out.columns:
+        if not pd.api.types.is_numeric_dtype(out[col]):
+            out[col] = out[col].map(_csv_safe)
+    return out.to_csv(index=False).encode("utf-8-sig")

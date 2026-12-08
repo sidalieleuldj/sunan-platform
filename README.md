@@ -147,6 +147,13 @@ relire. Une modification faite directement dans la feuille apparaît donc dans l
 
 **Format de la feuille Google :** les 6 premières colonnes (`Name, Date, Score_Eff, Score_Def, Score_Coh, Diagnosis`) restent inchangées. Les colonnes suivantes enregistrent l'heure, la version des formules (`Formula_Version`) et toutes les réponses. L'en-tête est complété automatiquement lors de la première sauvegarde.
 
+### ⬇️ Export CSV / تحميل السجل
+
+Sous le parcours historique, « ⬇️ تحميل سجلي (CSV) » télécharge toutes les mesures du nom affiché
+(dates, scores, diagnostic, réponses, code de groupe), avec des en-têtes en arabe, encodé en UTF-8 avec BOM
+pour qu'Excel affiche l'arabe correctement. L'empreinte du compte n'est pas exportée ; un nom protégé par
+un autre compte n'a ni historique ni export.
+
 ### 📄 Rapport PDF / تقرير PDF
 
 Après une analyse, le bouton « 📄 تحميل التقرير (PDF) » télécharge un rapport : scores, diagnostic,
