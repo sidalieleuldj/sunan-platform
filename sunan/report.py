@@ -7,6 +7,8 @@ pour ne pas dépendre de l'algorithme bidi.
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
+
 from .scoring import (
     DAILY_SUNAN_BY_ID, DAILY_SUNNA_BONUS, FORMULA_VERSION, INDICATOR_NAMES, INDICATORS,
     calculate_time_audit, explain_scores, get_civilization_stage, get_resources,
@@ -72,6 +74,9 @@ class _Report:
         La valeur est écrite de gauche à droite, sauf si c'est du texte arabe (`arabic_value`).
         """
         pdf = self.pdf
+        # Saut de page avant de placer quoi que ce soit : le libellé et la valeur restent ensemble
+        if pdf.will_page_break(7):
+            pdf.add_page()
         y = pdf.get_y()
         self.font(12)
         pdf.set_xy(pdf.l_margin + value_width, y)
@@ -193,11 +198,13 @@ def build_report(name, day, inputs, scores, accumulation, challenges, trend=None
         if inputs.daily_done:
             r.row(f"مكافأة {INDICATOR_NAMES[sunna.indicator]}", f"+{DAILY_SUNNA_BONUS}")
 
-    # Parcours
+    # Parcours : les 30 jours du calendrier qui finissent le jour du rapport (pas les 30 dernières mesures)
     if trend is not None and not trend.empty:
-        recent = trend.tail(30)
-        r.heading("المسار (متوسط 7 أيام، آخر 30 يوماً)")
-        r.chart(recent)
+        end = pd.Timestamp(day)
+        recent = trend[(trend.index > end - pd.Timedelta(days=30)) & (trend.index <= end)]
+        if not recent.empty:
+            r.heading("المسار (متوسط 7 أيام، آخر 30 يوماً)")
+            r.chart(recent)
 
     # Plan
     r.heading(f"خطة الإنقاذ ({_strip_emoji(scores.diag)})")
