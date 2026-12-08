@@ -7,6 +7,7 @@ Format de la feuille : les 6 premières colonnes sont celles d'origine, pour res
 compatible avec les lignes déjà enregistrées ; les colonnes suivantes ajoutent
 toutes les réponses, afin de pouvoir recalculer les scores si les formules évoluent.
 """
+import threading
 from datetime import datetime
 
 import pandas as pd
@@ -82,3 +83,76 @@ def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None, g
     """`account` : empreinte du compte connecté (voir auth.account_id), "" si anonyme."""
     ensure_header(sheet)
     sheet.append_row(build_row(user_name, inputs, scores, now, group, account), value_input_option="RAW")
+
+
+def account_row_numbers(rows, account, owned=None):
+    """Numéros de ligne (1 = en-tête) des mesures d'un compte, dans les valeurs brutes de la feuille.
+
+    Appartiennent au compte : les lignes enregistrées avec ce compte, et les lignes anonymes
+    des noms qu'il possède (elles lui sont attribuées dans l'application, voir auth.name_owner).
+    """
+    if not account or not rows or len(rows) <= 1:
+        return []
+    if owned is None:
+        owned = owned_names(rows, account)
+    acc_idx = ALL_COLUMNS.index(ACCOUNT_COLUMN)
+    numbers = []
+    for n, raw in enumerate(rows[1:], start=2):
+        r = list(raw) + [''] * len(ALL_COLUMNS)
+        acc = str(r[acc_idx]).strip()
+        if acc == account or (acc == "" and normalize_user_name(r[0]) in owned):
+            numbers.append(n)
+    return numbers
+
+
+def owned_names(rows, account):
+    """Noms possédés par le compte (voir auth.name_owner), d'après les valeurs brutes de la feuille."""
+    from .auth import name_owner
+
+    if not account or not rows or len(rows) <= 1:
+        return set()
+    df = parse_history(rows)
+    mine = df[df[ACCOUNT_COLUMN] == account]["Name"].unique()
+    return {n for n in mine if name_owner(df, n) == account}
+
+
+def _ranges(numbers):
+    """[2, 3, 4, 7] -> [(7, 7), (2, 4)] : plages contiguës, de la dernière à la première."""
+    out = []
+    for n in sorted(numbers):
+        if out and n == out[-1][1] + 1:
+            out[-1] = (out[-1][0], n)
+        else:
+            out.append((n, n))
+    return out[::-1]
+
+
+# Une seule suppression à la fois dans ce processus serveur (toutes les sessions Streamlit le partagent) :
+# sinon une suppression décale les lignes qu'une autre vient de repérer, et efface des mesures d'autrui.
+_DELETE_LOCK = threading.Lock()
+
+
+def delete_account(sheet, account):
+    """Supprime toutes les mesures d'un compte ; retourne le nombre de lignes supprimées.
+
+    Sous verrou, et en relisant la feuille avant chaque plage supprimée (la plus basse d'abord) :
+    les numéros de ligne utilisés viennent toujours de la lecture qui précède immédiatement.
+    Une mesure ajoutée entre-temps (toujours en bas) ne décale pas les lignes au-dessus.
+    """
+    if not account:
+        raise ValueError("compte manquant")
+    deleted = 0
+    with _DELETE_LOCK:
+        rows = sheet.get_all_values()
+        # Noms fixés au départ : une fois ses propres lignes supprimées, le compte ne « possède »
+        # plus le nom, mais les anciennes lignes anonymes de ce nom doivent partir aussi.
+        owned = owned_names(rows, account)
+        numbers = account_row_numbers(rows, account, owned)
+        for _ in range(len(numbers)):  # au plus une plage par ligne : la boucle se termine toujours
+            if not numbers:
+                break
+            start, end = _ranges(numbers)[0]
+            sheet.delete_rows(start, end)
+            deleted += end - start + 1
+            numbers = account_row_numbers(sheet.get_all_values(), account, owned)
+    return deleted

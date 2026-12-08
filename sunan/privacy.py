@@ -61,8 +61,9 @@ def arabic_text(contact=""):
 تُحمَّل الخطوط من Google Fonts والأيقونة من Flaticon، فتصل إليها عنوان IP الخاص بك كأي موقع.
 
 ### حقوقك
-يمكنك طلب نسخة من بياناتك أو حذفها أو تصحيحها: {reach}
-الضغط على «خروج» يُنهي اتصالك من هذا المتصفح فقط، ولا يحذف بياناتك المحفوظة.
+- **الحذف بنفسك**: بعد الدخول بحساب Google، افتح «🗑️ حذف بياناتي» في الشريط الجانبي لحذف كل ما حفظته بهذا الحساب نهائياً، ويصبح اسمك متاحاً من جديد.
+- **القياسات المحفوظة دون حساب** لا يمكن إثبات صاحبها: لحذفها أو للحصول على نسخة من بياناتك أو تصحيحها، {reach}
+- الضغط على «خروج» يُنهي اتصالك من هذا المتصفح فقط، ولا يحذف بياناتك المحفوظة.
 
 ### شروط الاستخدام
 - التطبيق أداة للتأمل الذاتي وتنظيم الوقت، مجاني ويُقدَّم «كما هو» دون ضمان.
@@ -97,7 +98,9 @@ maintain it. We do not sell or share your data and show no ads.
 **Hosting.** Streamlit Community Cloud (app), Google Sheets (data), Google (sign-in), Google Fonts and
 Flaticon (font and icon, which receive your IP address like any website).
 
-**Your rights.** To get a copy of your data, correct it or delete it, {reach}.
+**Your rights.** Signed in with Google, open "🗑️ حذف بياناتي" (delete my data) in the sidebar to permanently
+delete everything saved with your account; your name becomes free again. Measures saved without an account
+cannot be tied to you: to delete them, or to get a copy of your data or correct it, {reach}.
 
 **Terms.** Free self-reflection tool provided "as is", without warranty. Results are estimates, not a
 judgement of anyone and not medical or psychological advice. Do not enter sensitive data or other

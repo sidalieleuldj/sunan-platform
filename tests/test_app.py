@@ -424,3 +424,31 @@ def test_sidebar_links_to_privacy_page(fake_sheet, monkeypatch):
     links = [c.value for c in at.sidebar.caption if "الخصوصية" in c.value]
     base = AUTH_SECRETS["redirect_uri"].removesuffix("/oauth2callback")
     assert links and f"({base}/?page=privacy)" in links[0]
+
+
+def test_logged_in_user_deletes_all_their_data(fake_sheet, monkeypatch):
+    from sunan import auth
+    today = date.today().strftime("%Y-%m-%d")
+    me = auth.account_id("ali@example.com")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows += [_owned_row("علي", today, me, "nour"), _owned_row("مريم", today, "autre-compte")]
+    fake_sheet.rows.append(["علي", "2026-01-01", "40", "30", "50", "x"])  # ancienne ligne anonyme du nom réservé
+
+    at = _auth_app(monkeypatch, "ali@example.com").run()
+    assert at.sidebar.text_input[0].value == "علي"
+    button = [b for b in at.sidebar.button if "حذف كل بياناتي" in b.label][0]
+    assert button.disabled                                 # confirmation obligatoire
+    assert any("2 قياس" in c.value for c in at.sidebar.caption)
+    [c for c in at.sidebar.checkbox if "الحذف نهائي" in c.label][0].check().run()
+    _click(at, "حذف كل بياناتي")
+    assert not at.exception
+    assert any("حُذفت بياناتك (2 قياس)" in s.value for s in at.sidebar.success)
+    assert [r[0] for r in fake_sheet.rows[1:]] == ["سيدي ", "autre", "مريم"]
+    assert at.sidebar.text_input[0].value != "علي"           # le nom n'est plus repris
+    assert any("لا توجد قياسات محفوظة لحسابك" in c.value for c in at.sidebar.caption)
+
+
+def test_delete_panel_only_for_logged_in_users(fake_sheet, monkeypatch):
+    at = _auth_app(monkeypatch).run()
+    assert not [b for b in at.sidebar.button if "حذف" in b.label]
+    assert not [e for e in at.sidebar.expander if "حذف بياناتي" in e.label]
