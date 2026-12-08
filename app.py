@@ -45,14 +45,19 @@ st.markdown(f"""
 
 # --- 3. ACCÈS AUX DONNÉES (Google Sheets, avec cache) ---
 @st.cache_resource(show_spinner=False)
-def _open_sheet():
-    """Ouvre la feuille une seule fois par processus serveur (lève une exception en cas d'échec)."""
+def _open_sheet(key_id):
+    """Ouvre la feuille une seule fois par processus serveur (lève une exception en cas d'échec).
+
+    `key_id` (identifiant de la clé du compte de service) fait partie de la clé du cache :
+    quand la clé change dans les secrets, une nouvelle connexion est ouverte sans redémarrage.
+    """
     return storage.open_sheet(st.secrets["service_account"])
 
 def get_google_sheet():
     """Retourne (sheet, message_erreur). sheet vaut None si la connexion échoue."""
     try:
-        return _open_sheet(), None
+        key_id = st.secrets["service_account"].get("private_key_id", "")
+        return _open_sheet(key_id), None
     except Exception as e:
         _open_sheet.clear()  # ne pas garder un échec en cache
         return None, f"{type(e).__name__}: {e}"
@@ -69,6 +74,8 @@ def load_history_data():
     try:
         return storage.parse_history(_fetch_history_rows()), None
     except Exception as e:
+        # Connexion ouverte mais devenue invalide (ex. clé supprimée) : on la rouvrira à la prochaine visite
+        _open_sheet.clear()
         return pd.DataFrame(columns=storage.ALL_COLUMNS), str(e)
 
 # --- 4. GRAPHIQUES ---
