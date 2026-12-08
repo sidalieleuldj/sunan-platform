@@ -100,7 +100,8 @@ def test_group_is_saved_last_and_normalized():
     sheet = FakeSheet([storage.ALL_COLUMNS])
     inputs = Inputs()
     storage.append_measure(sheet, "سيدي", inputs, compute_scores(inputs), NOW, group="  Fariq  NOUR ")
-    assert storage.ALL_COLUMNS[-1] == "Group"
-    assert sheet.rows[-1][-1] == "fariq nour"
+    assert storage.ALL_COLUMNS[-2:] == ["Group", "Account"]
+    saved = dict(zip(storage.ALL_COLUMNS, sheet.rows[-1]))
+    assert saved["Group"] == "fariq nour" and saved["Account"] == ""
     df = storage.parse_history(sheet.get_all_values())
     assert df.loc[0, "Group"] == "fariq nour"
