@@ -2,14 +2,12 @@
 # Le visiteur choisit le thème dans le menu ⋮ (System / Light / Dark) ; par défaut, celui de son appareil.
 
 [theme.light]
-base = "light"
 primaryColor = "#1e5631"
 backgroundColor = "#f8f9fa"
 secondaryBackgroundColor = "#eef1ec"
 textColor = "#1a1a1a"
 
 [theme.dark]
-base = "dark"
 primaryColor = "#c9a44c"
 backgroundColor = "#121212"
 secondaryBackgroundColor = "#1e1e1e"

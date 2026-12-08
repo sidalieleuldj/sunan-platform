@@ -6,7 +6,7 @@ import pytest
 
 from sunan.scoring import (
     DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE,
-    FORMULA_VERSION, NEW_USER_DAYS, Inputs, calculate_time_audit, compare_to_cohort, compute_scores,
+    DAILY_SUNAN, DAILY_SUNNA_BONUS, FORMULA_VERSION, NEW_USER_DAYS, Inputs, daily_sunna_for, weekly_challenges, calculate_time_audit, compare_to_cohort, compute_scores,
     daily_trend, explain_scores, get_civilization_stage, get_resources, measure_accumulation,
     normalize_user_name, validate_inputs,
 )
@@ -147,8 +147,8 @@ def _days_ago(*offsets):
     return [TODAY - timedelta(days=o) for o in offsets]
 
 
-def test_formula_version_is_3():
-    assert FORMULA_VERSION == 3
+def test_formula_version_is_4():
+    assert FORMULA_VERSION == 4
 
 
 @pytest.mark.parametrize("saved, score, streak, days_7", [
@@ -228,3 +228,51 @@ def test_grace_period_changes_only_the_diagnosis_not_the_scores():
 def test_measure_accumulation_counts_total_days():
     assert measure_accumulation([], TODAY).total_days == 1
     assert measure_accumulation(_days_ago(0, 1, 30, 30, 200), TODAY).total_days == 4
+
+
+# --- Sunna du jour ---
+
+def test_daily_sunna_is_the_same_all_day_and_cycles_through_the_list():
+    assert daily_sunna_for(TODAY) == daily_sunna_for(TODAY)
+    week = [daily_sunna_for(TODAY + timedelta(days=k)).id for k in range(len(DAILY_SUNAN))]
+    assert sorted(week) == sorted(d.id for d in DAILY_SUNAN)  # chaque sunna une fois par cycle
+
+
+@pytest.mark.parametrize("sunna", DAILY_SUNAN, ids=lambda d: d.id)
+def test_done_sunna_adds_bonus_to_its_indicator_only(sunna):
+    base = compute_scores(Inputs(daily_sunna=sunna.id, daily_done=False))
+    done = compute_scores(Inputs(daily_sunna=sunna.id, daily_done=True))
+    for key in ("eff", "def_s", "coh"):
+        expected = getattr(base, key) + (DAILY_SUNNA_BONUS if key == sunna.indicator else 0)
+        assert getattr(done, key) == pytest.approx(expected)
+
+
+def test_no_bonus_for_unknown_sunna_and_bonus_capped_at_100():
+    assert compute_scores(Inputs(daily_sunna="inconnue", daily_done=True)) == compute_scores(Inputs())
+    top = Inputs(align=10, team=True, daily_sunna="help_someone", daily_done=True)  # cohésion déjà à 100
+    assert compute_scores(top).coh == 100
+    coh_parts = explain_scores(top)["coh"]
+    assert coh_parts[-1] == ("سُنّة اليوم ✅", pytest.approx(0))
+    assert sum(v for _, v in coh_parts) == pytest.approx(100)
+
+
+def test_explanations_add_up_with_daily_sunna_done():
+    for k, combo in enumerate(GRID[::23]):
+        sunna = DAILY_SUNAN[k % len(DAILY_SUNAN)]
+        i = Inputs(*combo, daily_sunna=sunna.id, daily_done=True)
+        s = compute_scores(i)
+        parts = explain_scores(i)
+        for key, final in (("eff", s.eff), ("def_s", s.def_s), ("coh", s.coh)):
+            assert sum(v for _, v in parts[key]) == pytest.approx(final, abs=0.01), (combo, key)
+        assert parts[sunna.indicator][-1][0] == "سُنّة اليوم ✅"
+
+
+def test_weekly_challenges_counts_distinct_recent_days():
+    df = pd.DataFrame({
+        "Date": pd.to_datetime([TODAY - timedelta(days=d) for d in (1, 1, 3, 6, 7)]),
+        "daily_done": ["True", "True", "False", "True", "True"],
+    })
+    assert weekly_challenges(df, TODAY) == 2                   # jours 1 et 6 (le 7e jour est hors fenêtre)
+    assert weekly_challenges(df, TODAY, done_today=True) == 3
+    assert weekly_challenges(pd.DataFrame(), TODAY, done_today=True) == 1
+    assert weekly_challenges(df.drop(columns="daily_done"), TODAY) == 0  # anciennes feuilles

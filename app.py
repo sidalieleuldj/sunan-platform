@@ -1,5 +1,5 @@
-import random
 import time
+from datetime import date
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -7,7 +7,8 @@ import streamlit as st
 
 from sunan import storage
 from sunan.scoring import (
-    DEFAULT_USER_NAME, FOCUS_OPTIONS, NEW_USER_DAYS, INDICATORS, Inputs, calculate_time_audit, compare_to_cohort,
+    DAILY_SUNNA_BONUS, DEFAULT_USER_NAME, FOCUS_OPTIONS, INDICATOR_NAMES, NEW_USER_DAYS,
+    daily_sunna_for, weekly_challenges, INDICATORS, Inputs, calculate_time_audit, compare_to_cohort,
     compute_scores, daily_trend, explain_scores, get_civilization_stage, get_resources,
     measure_accumulation, normalize_user_name, validate_inputs,
 )
@@ -104,7 +105,8 @@ def spread_labels(points, min_gap):
 df_all, history_error = load_history_data()
 
 # --- 5. SIDEBAR ---
-daily_tasks = ["📅 سُنّة اليوم: اعتزل الجدال الرقمي.", "✍️ سُنّة اليوم: حوّل فكرة لمنشور.", "🧱 سُنّة اليوم: أكمل عملاً بدأت فيه بالأمس."]
+today = date.today()
+sunna = daily_sunna_for(today)
 
 if 'res' not in st.session_state: st.session_state['res'] = None
 
@@ -117,7 +119,13 @@ with st.sidebar:
     st.caption("🌓 لتغيير المظهر: القائمة ⋮ أعلى الصفحة ← Light (فاتح) أو Dark (داكن)")
 
     st.markdown("---")
-    st.info(random.choice(daily_tasks))
+    # Sunna du jour : la même pour tous aujourd'hui ; la case se remet à zéro chaque jour (clé datée)
+    st.markdown("### 📅 سُنّة اليوم")
+    st.info(sunna.text)
+    daily_done = st.checkbox("✅ أنجزتُ سُنّة اليوم", key=f"daily_done_{today.isoformat()}",
+                             help=f"عند إنجازها تُضاف {DAILY_SUNNA_BONUS} نقاط إلى مؤشر {INDICATOR_NAMES[sunna.indicator]}.")
+    st.caption(f"🏅 {weekly_challenges(user_history, today, daily_done)}/7 تحديات أنجزتها هذا الأسبوع"
+               f" · تقوّي: {INDICATOR_NAMES[sunna.indicator]} (+{DAILY_SUNNA_BONUS})")
     st.markdown("---")
 
     st.markdown("### 🧠 المعايير السننية")
@@ -147,7 +155,8 @@ with st.sidebar:
     calc_btn = st.button("🚀 تحليل الوعي الحضاري")
 
 inputs = Inputs(
-    idea_focus=idea_focus, accumulation=acc.score, days_recorded=acc.total_days, d_hours=float(d_hours), p_ratio=float(p_ratio),
+    idea_focus=idea_focus, accumulation=acc.score, days_recorded=acc.total_days,
+    daily_sunna=sunna.id, daily_done=bool(daily_done), d_hours=float(d_hours), p_ratio=float(p_ratio),
     projects=int(projects), quality=int(quality), orig=int(orig), replies=int(replies),
     emotion=int(emotion), align=int(align), team=bool(team),
 )
