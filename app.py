@@ -119,9 +119,10 @@ with st.sidebar:
     clean_user_name = normalize_user_name(user_name)
     user_history = df_all[df_all['Name'] == clean_user_name] if not df_all.empty else df_all
     my_group = current_groups(df_all).get(clean_user_name, "")
-    # La clé dépend du nom : en changeant de nom, on retrouve le groupe enregistré de cette personne.
+    # Pas de préremplissage avec le groupe enregistré : les noms ne sont pas vérifiés, il suffirait
+    # de taper le nom d'un membre pour voir son groupe. Le code est gardé pendant la session seulement.
     group_input = st.text_input(
-        "👥 رمز المجموعة (اختياري)", value=my_group, key=f"group_{clean_user_name}",
+        "👥 رمز المجموعة (اختياري)", key="group_code",
         max_chars=MAX_GROUP_CODE_LENGTH,
         help="اكتب الرمز نفسه مع زملائك لتتابعوا انتظامكم معاً. تنضمّ عند حفظ قياسك، "
              "ويرى من يعرف الرمز اسمك وانتظامك (لا درجاتك). اتركه فارغاً لمغادرة المجموعة.",

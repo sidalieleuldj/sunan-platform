@@ -229,7 +229,7 @@ def test_join_a_group_by_saving_then_see_it(fake_sheet):
     assert any("3 أعضاء على الأقل" in c.value for c in at.main.caption)
 
 
-def test_saved_group_is_prefilled_and_averages_shown(fake_sheet):
+def test_saved_group_is_not_prefilled_and_averages_shown(fake_sheet):
     today = date.today().strftime("%Y-%m-%d")
     fake_sheet.rows[0] = storage.ALL_COLUMNS
     for name, eff in (("علي", "40"), ("سيدي", "60"), ("مريم", "80")):
@@ -238,7 +238,10 @@ def test_saved_group_is_prefilled_and_averages_shown(fake_sheet):
     at = _app().run()
     at.sidebar.text_input[0].set_value("سيدي").run()
     group_box = [t for t in at.sidebar.text_input if "المجموعة" in t.label][0]
-    assert group_box.value == "nour"
+    # Le nom n'est pas vérifié : le groupe enregistré ne doit pas être révélé
+    assert group_box.value == ""
+    assert not any(m.label == "الأعضاء" for m in at.main.metric)
+    group_box.set_value("nour").run()
     labels = {m.label: m.value for m in at.main.metric}
     assert labels["الأعضاء"] == "3" and labels["الفعالية"] == "57%"  # سيدي : (40 + 60) / 2 avec sa mesure du 2026-01-01
     # Jeu entier : علي 40, سيدي 50, مريم 80, autre 60 -> 57.5 ; groupe 56.7 -> écart -1

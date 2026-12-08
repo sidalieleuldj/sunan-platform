@@ -68,6 +68,7 @@ Chaque score affiche aussi le détail de son calcul (« 🔍 لماذا هذه �
 *Un code libre, partagé entre membres (casse et espaces ignorés). On rejoint le groupe en enregistrant
 une mesure avec ce code ; le groupe d'une personne est celui de sa dernière mesure (code vide = quitter).
 Le code est la seule protection : quiconque le connaît voit les noms et la régularité des membres.
+Comme les noms ne sont pas vérifiés, le code n'est jamais prérempli : chacun le saisit à chaque visite.
 La colonne `Group` est ajoutée en fin de feuille ; les anciennes lignes restent valides.*
 
 ---
