@@ -101,6 +101,7 @@ sunan/storage.py    ← la lecture et l'écriture dans Google Sheets
 sunan/groups.py     ← les groupes
 sunan/auth.py       ← la connexion Google (optionnelle)
 sunan/report.py     ← le rapport PDF
+sunan/privacy.py    ← la page « الخصوصية والشروط » (?page=privacy)
 sunan/fonts/        ← police Amiri (SIL OFL, voir OFL.txt) pour l'arabe dans le PDF
 tests/              ← les tests automatiques
 ```
@@ -151,6 +152,23 @@ server_metadata_url = "https://accounts.google.com/.well-known/openid-configurat
 
 `cookie_secret` peut être généré avec `python -c "import secrets; print(secrets.token_hex(32))"`.
 Si l'écran de consentement OAuth est en mode *Testing*, seuls les comptes ajoutés comme testeurs peuvent se connecter.
+
+### 🔒 Confidentialité et conditions / الخصوصية والشروط
+
+La page `https://<votre-app>.streamlit.app/?page=privacy` décrit ce que l'application enregistre, qui le voit
+et les conditions d'utilisation (en arabe, avec un résumé en anglais). Elle est publique : elle ne demande
+pas de connexion et ne lit pas la feuille. Un lien « 🔒 الخصوصية والشروط » y mène depuis la barre latérale.
+
+Adresse de contact pour les demandes d'accès ou de suppression (facultatif, dans les secrets) :
+
+```toml
+[privacy]
+contact = "<adresse de contact>"
+```
+
+Pour ouvrir la connexion Google à tous : dans Google Auth Platform → *Branding*, mettre cette adresse
+dans *Privacy policy link* et *Terms of service link*, puis *Audience* → *Publish app*.
+Le texte de la page doit être mis à jour si de nouvelles données sont enregistrées.
 
 ---
 
