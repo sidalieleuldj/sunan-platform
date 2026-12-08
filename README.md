@@ -72,6 +72,16 @@ Calculés à partir des jours où une mesure a été **enregistrée** (une fois 
 La barre latérale affiche les badges obtenus et la progression vers les suivants, annonce le badge que la
 sauvegarde du jour ferait gagner, puis le célèbre après la sauvegarde. Rien de plus n'est enregistré dans la feuille.
 
+### ⏰ التذكير اليومي (Rappel quotidien)
+
+- **Bandeau du jour** (au-dessus des onglets) : tant que la mesure du jour n'est pas enregistrée, il rappelle
+  la série en cours qui se romprait (« 🔥 احفظه لتحافظ على سلسلة 8 أيام ») et les badges que la sauvegarde ferait
+  gagner ; après une série rompue, il invite à en recommencer une. Il disparaît dès la sauvegarde.
+- **Rappel dans l'agenda** (barre latérale, « ⏰ تذكير يومي ») : choisir une heure puis télécharger un fichier
+  `.ics` contenant un événement répété chaque jour, avec alarme et lien vers l'application. L'heure est locale
+  (sans fuseau) ; Google Calendar, l'agenda iPhone et Outlook l'importent. Aucun courriel n'est envoyé et rien
+  n'est enregistré (`sunan/reminder.py`).
+
 ### 👥 المجموعات (Groupes)
 اكتب رمز مجموعة في الشريط الجانبي (الرمز نفسه لكل الأعضاء) ثم احفظ قياسك لتنضمّ. تعرض المجموعة:
 عدد الأعضاء، الحاضرين اليوم، متوسط التراكمية، تحديات الأسبوع، وجدول انتظام كل عضو.

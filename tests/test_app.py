@@ -366,7 +366,7 @@ def test_save_is_refused_when_history_cannot_be_read(fake_sheet, monkeypatch):
 
 def test_pdf_report_button_after_analysis(fake_sheet):
     at = _app().run()
-    assert not at.get("download_button")
+    assert not [b for b in at.get("download_button") if "PDF" in b.proto.label]
     at.sidebar.text_input[0].set_value("سيدي").run()
     _click(at, "تحليل")
     assert not at.exception
@@ -553,3 +553,38 @@ def test_no_csv_download_for_a_locked_name(fake_sheet, monkeypatch):
     at = _auth_app(monkeypatch, "intrus@example.com").run()
     at.sidebar.text_input[0].set_value("علي").run()
     assert not [b for b in at.get("download_button") if "تحميل سجلي" in b.proto.label]
+
+
+def _reminders(at):
+    return [m.value for m in at.main.markdown if 'class="reminder' in m.value]
+
+
+def test_reminder_banner_when_streak_is_at_risk_then_gone_after_saving(fake_sheet):
+    today = date.today()
+    for days_ago in (1, 2):
+        fake_sheet.rows.append(["سيدي", (today - timedelta(days=days_ago)).strftime("%Y-%m-%d"), "50", "50", "50", "x"])
+    at = _app().run()
+    assert not _reminders(at)                       # nom par défaut : pas de bandeau
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    banner = _reminders(at)
+    assert len(banner) == 1 and "سلسلة 2 أيام" in banner[0] and "🌱 بذرة الثبات" in banner[0]
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert not at.exception and any("تم التوثيق" in s.value for s in at.success)
+    assert not _reminders(at)                       # la sauvegarde de ce passage compte déjà
+
+
+def test_calm_reminder_after_a_broken_streak_and_none_for_a_new_name(fake_sheet):
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()       # dernière mesure : 2026-01-01
+    banner = _reminders(at)
+    assert len(banner) == 1 and "calm" in banner[0] and "ابدأ سلسلة جديدة" in banner[0]
+    at.sidebar.text_input[0].set_value("جديد").run()
+    assert not _reminders(at)
+
+
+def test_calendar_reminder_download(fake_sheet):
+    at = _app().run()
+    buttons = [b for b in at.get("download_button") if "تقويمي" in b.proto.label]
+    assert len(buttons) == 1
+    assert at.sidebar.time_input[0].value.strftime("%H:%M") == "20:00"
