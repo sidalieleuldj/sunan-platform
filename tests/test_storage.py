@@ -1,5 +1,7 @@
 from datetime import datetime
 
+import pytest
+
 from sunan import storage
 from sunan.scoring import FORMULA_VERSION, Inputs, compute_scores
 
@@ -25,6 +27,11 @@ class FakeSheet:
 
     def get_all_values(self):
         return [list(r) for r in self.rows]
+
+    def delete_rows(self, start, end=None):
+        end = end or start
+        assert 2 <= start <= end <= len(self.rows), (start, end)
+        del self.rows[start - 1:end]
 
 
 def test_parse_history_old_and_new_rows():
@@ -105,3 +112,42 @@ def test_group_is_saved_last_and_normalized():
     assert saved["Group"] == "fariq nour" and saved["Account"] == ""
     df = storage.parse_history(sheet.get_all_values())
     assert df.loc[0, "Group"] == "fariq nour"
+
+
+def _acc_row(name, day, account=""):
+    base = [name, day, "50", "50", "50", "x"]
+    width = len(storage.ALL_COLUMNS)
+    row = (base + [""] * width)[:width]
+    row[storage.ALL_COLUMNS.index("Account")] = account
+    return row
+
+
+def test_delete_account_removes_its_rows_and_anonymous_rows_of_its_names():
+    sheet = FakeSheet([
+        storage.ALL_COLUMNS,
+        _acc_row("علي", "2026-01-01"),            # anonyme, nom ensuite réservé par A
+        _acc_row("autre", "2026-01-01"),
+        _acc_row("علي", "2026-01-02", "A"),
+        _acc_row(" علي ", "2026-01-03", "A"),
+        _acc_row("مريم", "2026-01-03", "B"),
+        _acc_row("libre", "2026-01-04"),
+        _acc_row("مريم", "2026-01-05", "A"),      # nom possédé par B : seule la ligne de A part
+    ])
+    assert storage.account_row_numbers(sheet.get_all_values(), "A") == [2, 4, 5, 8]
+    assert storage.delete_account(sheet, "A") == 4
+    names = [(r[0], r[storage.ALL_COLUMNS.index("Account")]) for r in sheet.rows[1:]]
+    assert names == [("autre", ""), ("مريم", "B"), ("libre", "")]
+    assert storage.delete_account(sheet, "A") == 0
+
+
+def test_delete_account_needs_an_account_and_old_rows_are_safe():
+    sheet = FakeSheet([storage.BASE_COLUMNS, ["سيدي", "2026-01-01", "40", "30", "50", "x"]])
+    assert storage.account_row_numbers(sheet.get_all_values(), "A") == []
+    with pytest.raises(ValueError):
+        storage.delete_account(sheet, "")
+    assert len(sheet.rows) == 2
+
+
+def test_ranges_are_contiguous_and_bottom_up():
+    assert storage._ranges([2, 3, 4, 7, 9, 10]) == [(9, 10), (7, 7), (2, 4)]
+    assert storage._ranges([]) == []

@@ -82,3 +82,51 @@ def append_measure(sheet, user_name, inputs: Inputs, scores: Scores, now=None, g
     """`account` : empreinte du compte connecté (voir auth.account_id), "" si anonyme."""
     ensure_header(sheet)
     sheet.append_row(build_row(user_name, inputs, scores, now, group, account), value_input_option="RAW")
+
+
+def account_row_numbers(rows, account):
+    """Numéros de ligne (1 = en-tête) des mesures d'un compte, dans les valeurs brutes de la feuille.
+
+    Appartiennent au compte : les lignes enregistrées avec ce compte, et les lignes anonymes
+    des noms qu'il possède (elles lui sont attribuées dans l'application, voir auth.name_owner).
+    """
+    from .auth import name_owner  # import local : auth importe déjà ce module indirectement
+
+    if not account or not rows or len(rows) <= 1:
+        return []
+    df = parse_history(rows)
+    mine = df[df[ACCOUNT_COLUMN] == account]["Name"].unique()
+    owned = {n for n in mine if name_owner(df, n) == account}
+    acc_idx = ALL_COLUMNS.index(ACCOUNT_COLUMN)
+    numbers = []
+    for n, raw in enumerate(rows[1:], start=2):
+        r = list(raw) + [''] * len(ALL_COLUMNS)
+        acc = str(r[acc_idx]).strip()
+        if acc == account or (acc == "" and normalize_user_name(r[0]) in owned):
+            numbers.append(n)
+    return numbers
+
+
+def _ranges(numbers):
+    """[2, 3, 4, 7] -> [(7, 7), (2, 4)] : plages contiguës, de la dernière à la première."""
+    out = []
+    for n in sorted(numbers):
+        if out and n == out[-1][1] + 1:
+            out[-1] = (out[-1][0], n)
+        else:
+            out.append((n, n))
+    return out[::-1]
+
+
+def delete_account(sheet, account):
+    """Supprime toutes les mesures d'un compte ; retourne le nombre de lignes supprimées.
+
+    Relit la feuille juste avant, et supprime de bas en haut : les lignes ajoutées entre-temps
+    (toujours en bas) ne décalent pas celles qui restent à supprimer.
+    """
+    if not account:
+        raise ValueError("compte manquant")
+    numbers = account_row_numbers(sheet.get_all_values(), account)
+    for start, end in _ranges(numbers):
+        sheet.delete_rows(start, end)
+    return len(numbers)

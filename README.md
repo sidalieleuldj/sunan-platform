@@ -134,6 +134,8 @@ Sans configuration, l'application reste anonyme comme avant. Une fois configuré
   lui reviennent) ; les noms jamais enregistrés avec un compte restent libres ;
 - connecté, on retrouve son nom et son code de groupe à chaque visite ;
 - la feuille ne garde **pas l'e-mail**, seulement une empreinte (colonne `Account`).
+- « 🗑️ حذف بياناتي » (barre latérale, connecté) supprime **définitivement** toutes les mesures du compte
+  (et les anciennes mesures anonymes de ses noms), après une case de confirmation ; le nom redevient libre.
 
 Mise en place (une seule fois) :
 1. Dans [Google Cloud Console](https://console.cloud.google.com/apis/credentials) : *Create credentials* →

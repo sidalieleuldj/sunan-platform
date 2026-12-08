@@ -125,6 +125,38 @@ if privacy.is_privacy_request(st.query_params):
     st.markdown(f"[↩️ العودة إلى التطبيق]({privacy.app_base_url(st.secrets) or './'})")
     st.stop()
 
+def delete_account_panel(account):
+    """Suppression, par un compte connecté, de toutes ses mesures (irréversible)."""
+    try:
+        count = len(storage.account_row_numbers(_fetch_history_rows(), account.id))
+    except Exception:
+        st.caption("⚠️ تعذّر تحميل السجل: الحذف غير متاح الآن، حاول لاحقاً.")
+        return
+    if not count:
+        st.caption("لا توجد قياسات محفوظة لحسابك.")
+        return
+    st.caption(f"سيُحذف نهائياً كل ما حفظته بهذا الحساب: {count} قياس، مع رموز المجموعات، "
+               "ويصبح اسمك متاحاً من جديد. لا يمكن التراجع.")
+    sure = st.checkbox("أفهم أن الحذف نهائي", key="confirm_delete")
+    if st.button("🗑️ حذف كل بياناتي نهائياً", disabled=not sure, type="primary"):
+        sheet, err = get_google_sheet()
+        if err:
+            st.error(f"تعذّر الاتصال بالأرشيف السحابي، لم يُحذف شيء. ({err})")
+            return
+        try:
+            n = storage.delete_account(sheet, account.id)
+        except Exception as e:
+            _fetch_history_rows.clear()
+            st.error(f"فشل الحذف: {type(e).__name__}: {e}")
+            return
+        _fetch_history_rows.clear()
+        # Oublier ce qui était affiché pour ce compte : nom, groupe, dernière analyse
+        for key in (f"user_name_{account.id}", f"group_code_{account.id}", "confirm_delete"):
+            st.session_state.pop(key, None)
+        st.session_state["res"] = None
+        st.session_state["account_deleted"] = n
+        st.rerun()
+
 df_all, history_error = load_history_data()
 
 # --- 5. SIDEBAR ---
@@ -143,6 +175,11 @@ with st.sidebar:
         st.caption(f"👤 متصل: {account.email}")
         if st.button("🚪 خروج"):
             st.logout()
+        deleted = st.session_state.pop("account_deleted", None)
+        if deleted is not None:
+            st.success(f"🗑️ حُذفت بياناتك ({deleted} قياس). يمكنك البدء من جديد أو الخروج.")
+        with st.expander("🗑️ حذف بياناتي"):
+            delete_account_panel(account)
     elif auth_on:
         if st.button("🔐 الدخول بحساب Google"):
             st.login()
