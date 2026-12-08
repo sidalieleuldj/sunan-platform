@@ -457,3 +457,30 @@ def test_delete_panel_only_for_logged_in_users(fake_sheet, monkeypatch):
     at = _auth_app(monkeypatch).run()
     assert not [b for b in at.sidebar.button if "حذف" in b.label]
     assert not [e for e in at.sidebar.expander if "حذف بياناتي" in e.label]
+
+
+def test_badges_shown_and_announced_when_saving_wins_one(fake_sheet):
+    today = date.today()
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    for days_ago in (1, 2):
+        fake_sheet.rows.append(_group_row("سيدي", (today - timedelta(days=days_ago)).strftime("%Y-%m-%d"), ""))
+    at = _app().run()
+    at.sidebar.text_input[0].set_value("سيدي").run()
+    assert not at.exception
+    assert any("احفظ قياسك اليوم لتنال: 🌱 بذرة الثبات" in c.value for c in at.sidebar.caption)
+    assert any("شاراتي" in e.label and "0/8" in e.label for e in at.sidebar.expander)
+    progress = [p.proto.text for p in at.sidebar.get("progress")]
+    assert "🌱 بذرة الثبات: 2/3 يوماً متتالياً" in progress and "🧱 عشر لبنات: 3/10 يوماً" in progress  # + la mesure du 2026-01-01 de la fixture
+    _click(at, "تحليل")
+    _click(at, "حفظ")
+    assert any("شارة جديدة: 🌱 بذرة الثبات" in m.value for m in at.success)
+
+    at2 = _app().run()          # nouvelle visite : le badge est acquis
+    at2.sidebar.text_input[0].set_value("سيدي").run()
+    assert any("1/8" in e.label for e in at2.sidebar.expander)
+    assert not any("احفظ قياسك اليوم لتنال" in c.value for c in at2.sidebar.caption)
+
+
+def test_no_badge_hint_for_the_default_name(fake_sheet):
+    at = _app().run()
+    assert not any("احفظ قياسك اليوم لتنال" in c.value for c in at.sidebar.caption)

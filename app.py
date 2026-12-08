@@ -5,7 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from sunan import auth, history, privacy, report, storage
+from sunan import auth, badges, history, privacy, report, storage
 from sunan.groups import (
     MAX_GROUP_CODE_LENGTH, MIN_MEMBERS_FOR_AVERAGES, current_groups, group_summary, normalize_group_code,
 )
@@ -161,6 +161,23 @@ def delete_account_panel(account):
         st.session_state["account_deleted"] = n
         st.rerun()
 
+def show_badges(state):
+    """Badges obtenus, puis progression vers les prochains."""
+    if state.earned:
+        st.markdown(" · ".join(f"**{b.label}**" for b in state.earned))
+    else:
+        st.caption("لا شارات بعد: احفظ قياسك ثلاثة أيام متتالية لتنال أولاها.")
+    st.caption(f"🔗 أطول سلسلة: {state.best_streak} يوم · 📆 مجموع الأيام: {state.total_days}")
+    nxt = state.next_streak
+    if nxt:
+        st.progress(min(state.current_streak / nxt.threshold, 1.0),
+                    text=f"{nxt.label}: {state.current_streak}/{nxt.threshold} يوماً متتالياً")
+    nxt = state.next_total
+    if nxt:
+        st.progress(state.total_days / nxt.threshold, text=f"{nxt.label}: {state.total_days}/{nxt.threshold} يوماً")
+    if not (state.next_streak or state.next_total):
+        st.success("🌟 نلت كل الشارات: ثبّت الله خطاك!")
+
 df_all, history_error = load_history_data()
 
 # --- 5. SIDEBAR ---
@@ -238,6 +255,16 @@ with st.sidebar:
     elif acc.total_days < NEW_USER_DAYS:
         st.caption(f"🌱 بداية الطريق (اليوم {acc.total_days} من {NEW_USER_DAYS}): احفظ قياسك كل يوم لترتفع تراكميتك. "
                    "لا يُطبَّق تشخيص « الهدر الزمني » قبل ذلك.")
+
+    # Badges d'assiduité : jours enregistrés seulement (l'analyse du jour compte une fois sauvegardée)
+    saved_dates = list(user_history['Date']) if not user_history.empty else []
+    badge_state = badges.badge_status(saved_dates, today)
+    can_save = not history_error and not name_locked and clean_user_name not in ("", DEFAULT_USER_NAME)
+    badges_to_win = badges.badges_if_saved_today(saved_dates, today) if can_save else ()
+    if badges_to_win:
+        st.caption("🎯 احفظ قياسك اليوم لتنال: " + "، ".join(b.label for b in badges_to_win))
+    with st.expander(f"🏅 شاراتي (\u2066{len(badge_state.earned)}/{len(badges.ALL_BADGES)}\u2069)"):
+        show_badges(badge_state)
 
     with st.expander("⚙️ المعايير الرقمية", expanded=False):
         d_hours = st.slider("ساعات التصفح", 0.0, 16.0, 4.0)
@@ -368,6 +395,8 @@ if isinstance(res, dict):
                         st.error(f"فشل الحفظ في الأرشيف: {type(e).__name__}: {e}")
                     else:
                         st.balloons(); st.success("تم التوثيق!")
+                        for b in badges_to_win:
+                            st.success(f"🏅 شارة جديدة: {b.label} ({b.threshold} {'يوماً متتالياً' if b.family == 'streak' else 'يوماً'})")
 
 # --- 7. COMPARAISON AU GROUPE & HISTORIQUE ---
 st.markdown("---")
