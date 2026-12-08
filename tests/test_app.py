@@ -338,3 +338,24 @@ def test_name_owned_by_an_account_is_locked_for_others(fake_sheet, monkeypatch):
     assert at.sidebar.text_input[0].value == "علي"
     assert not at.sidebar.warning
     assert not any("محمي" in i.value for i in at.info)
+
+
+def test_save_is_refused_when_history_cannot_be_read(fake_sheet, monkeypatch):
+    """Sans historique, la propriété d'un nom réservé ne peut pas être vérifiée : on n'écrit rien."""
+    from sunan import auth
+    today = date.today().strftime("%Y-%m-%d")
+    fake_sheet.rows[0] = storage.ALL_COLUMNS
+    fake_sheet.rows.append(_owned_row("علي", today, auth.account_id("ali@example.com")))
+
+    def broken():
+        raise RuntimeError("lecture impossible")
+    monkeypatch.setattr(fake_sheet, "get_all_values", broken)
+
+    at = _auth_app(monkeypatch).run()
+    at.sidebar.text_input[0].set_value("علي").run()
+    _click(at, "تحليل")
+    rows_before = len(fake_sheet.rows)
+    _click(at, "حفظ")
+    assert not at.exception
+    assert len(fake_sheet.rows) == rows_before
+    assert any("للتحقق من الاسم" in e.value for e in at.error)

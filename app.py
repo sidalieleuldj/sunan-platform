@@ -173,7 +173,7 @@ with st.sidebar:
               help="تُحسب من انتظام حفظ قياساتك: نصفها لعدد أيام الحفظ في آخر 7 أيام، ونصفها لعدد الأيام المتتالية (حتى 7). قياس اليوم محسوب.")
     st.caption(f"🔗 {acc.streak} يوم متتالٍ · 📅 {acc.days_7}/7 أيام هذا الأسبوع")
     if history_error:
-        st.caption("⚠️ تعذّر تحميل السجل: التراكمية محسوبة على قياس اليوم فقط.")
+        st.caption("⚠️ تعذّر تحميل السجل: التراكمية محسوبة على قياس اليوم فقط، والحفظ متوقف مؤقتاً.")
     elif acc.total_days < NEW_USER_DAYS:
         st.caption(f"🌱 بداية الطريق (اليوم {acc.total_days} من {NEW_USER_DAYS}): احفظ قياسك كل يوم لترتفع تراكميتك. "
                    "لا يُطبَّق تشخيص « الهدر الزمني » قبل ذلك.")
@@ -270,6 +270,9 @@ if isinstance(res, dict):
         if st.button("💾 حفظ في الأرشيف الحضاري"):
             if not clean_user_name or clean_user_name == DEFAULT_USER_NAME:
                 st.error("يرجى اختيار اسم مستخدم حقيقي قبل الحفظ.")
+            elif history_error:
+                # Sans l'historique, on ne peut vérifier ni la propriété du nom ni l'accumulation : on refuse
+                st.error("⚠️ تعذّر تحميل السجل للتحقق من الاسم، لم يتم الحفظ. حاول لاحقاً.")
             elif name_locked:
                 st.error("🔒 هذا الاسم محمي بحساب Google آخر: لم يتم الحفظ.")
             elif res.get("date") != today:
