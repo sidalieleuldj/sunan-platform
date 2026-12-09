@@ -159,6 +159,14 @@ def test_report_monthly_section():
 _ARABIC = re.compile(r"[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]")
 
 
+def _without_verse(text):
+    """Retire le verset de l'en-tête (il reste en arabe dans les deux langues), après avoir vérifié qu'il est là."""
+    lines = text.splitlines()
+    verse = [line for line in lines if "﴿" in line or "فاطر" in line]
+    assert len(verse) == 2 and "(Fatir 35:43)" in text
+    return "\n".join(line for line in lines if line not in verse)
+
+
 def test_english_report_is_in_english_left_to_right():
     from sunan import badges
     from sunan.monthly import monthly_review
@@ -174,6 +182,7 @@ def test_english_report_is_in_english_left_to_right():
     assert "Seed of steadfastness" in text or "Earned:" in text
     assert "Today's sunna:" in text and "Rescue plan" in text
     assert f"{s.eff:.0f} / 100" in text and "4.3 / 10" in text and "7 / 8 · 88%" in text
+    text = _without_verse(text)
     assert not _ARABIC.search(text), [line for line in text.splitlines() if _ARABIC.search(line)]
     # Libellé au début de la ligne (à gauche), valeur à la fin
     assert any(line.startswith("Date") and line.endswith("2026-12-08") for line in text.splitlines())
@@ -182,6 +191,7 @@ def test_english_report_is_in_english_left_to_right():
 @pytest.mark.parametrize("diag", [DIAG_EFFECTIVE, DIAG_EXPOSED, DIAG_STAGNATION, DIAG_THINGS, DIAG_WASTE])
 def test_every_diagnosis_renders_in_english(diag):
     text, _ = _text(build_report("a", DAY, Inputs(), Scores(10, 20, 30, diag), ACC, 0, None, lang="en"))
+    text = _without_verse(text)
     assert not _ARABIC.search(text)
     assert "\ufe0f" not in text and "( " not in text      # emoji retiré entièrement, sans espace orphelin
 
@@ -193,7 +203,7 @@ def test_english_group_report_keeps_member_names():
     assert "Group report" in text and "Members' regularity" in text and "Present today" in text
     assert "12 / 15" in text and "02/12 – 08/12" in text and "91" not in text
     assert "مريم" in text and "يوسف" in text         # les noms restent tels quels
-    names_removed = re.sub(r"(مريم|يوسف|سيدي)", "", text)
+    names_removed = re.sub(r"(مريم|يوسف|سيدي)", "", _without_verse(text))
     assert not _ARABIC.search(names_removed)
 
 
@@ -217,7 +227,7 @@ def test_report_goals_section_in_both_languages():
     assert "أهدافي" in ar and "44 / 40" in ar and "60 / 90" in ar and "6 / 5" in ar   # 7 derniers jours : 41..46
     en, _ = _text(build_report("Sidi", DAY, i, s, ACC, 0, None, goals=items, lang="en"))
     assert "My goals (last 7 days)" in en and "Effectiveness — reached" in en and "2 of 3 reached." in en
-    assert not _ARABIC.search(en)
+    assert not _ARABIC.search(_without_verse(en))
     omitted, _ = _text(build_report("سيدي", DAY, i, s, ACC, 0, None, goals=[]))
     assert "أهدافي" not in omitted
 
@@ -229,3 +239,15 @@ def test_report_note_section():
     assert "Today's note" in en and "Morning reading helped" in en
     without, _ = _text(build_report("Sidi", DAY, i, s, ACC, 0, None, lang="en"))
     assert "Today's note" not in without
+
+
+def test_report_header_shows_the_verse_in_both_languages():
+    i = Inputs()
+    s = compute_scores(i)
+    for lang in ("ar", "en"):
+        for pdf in (build_report("سيدي", DAY, i, s, ACC, 0, None, lang=lang),
+                    build_group_report("nour", DAY, group_summary(_group_df(), "nour", DAY),
+                                       member_days(_group_df(), "nour", DAY), lang=lang)):
+            text, _ = _text(pdf)
+            assert "﴿" in text and "﴾" in text and "فاطر" in text
+            assert ("(Fatir 35:43)" in text) == (lang == "en")
