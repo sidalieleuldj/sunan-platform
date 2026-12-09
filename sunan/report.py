@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .i18n import tr
+from .i18n import HERO_VERSE, tr
 from .scoring import (
     DAILY_SUNAN_BY_ID, DAILY_SUNNA_BONUS, FORMULA_VERSION, INDICATOR_NAMES, INDICATORS,
     calculate_time_audit, explain_scores, get_civilization_stage, get_resources,
@@ -17,8 +17,10 @@ from .scoring import (
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 SERIES_COLORS = [(0xa8, 0x32, 0x7f), (0xe6, 0x9b, 0x00), (0x2a, 0x9d, 0x8f)]  # mêmes couleurs que l'app
-GREEN = (0x1e, 0x56, 0x31)
-GOLD = (0xc9, 0xa4, 0x4c)
+PLUM = (0x6d, 0x00, 0x51)     # couleurs du design de l'app (prune, ambre, crème)
+AMBER = (0xff, 0xb3, 0x00)
+CREAM = (0xfe, 0xe8, 0xba)
+LINE = (0xe8, 0xdc, 0xc4)
 GREY = (0x6b, 0x6b, 0x6b)
 TEXT = (0x1a, 0x1a, 0x1a)
 
@@ -86,23 +88,53 @@ class _Report:
         self.pdf.set_text_color(*color)
 
     def title(self, text):
-        self.font(20, bold=True, color=GREEN)
+        """Bandeau prune en haut de page : titre en blanc, verset de Fatir dans un encadré crème, filet ambre."""
+        pdf = self.pdf
+        band = 52 if self.en else 46
+        pdf.set_fill_color(*PLUM)
+        pdf.rect(0, 0, pdf.w, band, style="F")
+        pdf.set_fill_color(*AMBER)
+        pdf.rect(0, band, pdf.w, 2, style="F")
+        pdf.set_xy(pdf.l_margin, 9)
+        self.font(20, bold=True, color=(0xff, 0xff, 0xff))
         self.cell(self.width, 11, text, align=self.start, new_x="LMARGIN", new_y="NEXT")
+        # Le verset reste en arabe dans les deux langues (comme dans l'app), avec sa traduction en anglais
+        box_y = pdf.get_y() + 3
+        box_h = 20 if self.en else 15
+        pdf.set_fill_color(*CREAM)
+        pdf.set_draw_color(*AMBER)
+        pdf.set_line_width(0.6)
+        pdf.rect(pdf.l_margin, box_y, self.width, box_h, style="DF", round_corners=True, corner_radius=3)
+        pdf.set_xy(pdf.l_margin, box_y + 1)
+        self.font(14, bold=True, color=PLUM)
+        self.cell(self.width, 8, HERO_VERSE, align="C", new_x="LMARGIN", new_y="NEXT")
+        self.font(9, color=GREY)
+        self.cell(self.width, 5, "سورة فاطر: 43", align="C", new_x="LMARGIN", new_y="NEXT")
+        if self.en:
+            self.cell(self.width, 5, "\u201cYou will never find any change in the way of God, nor any alteration.\u201d"
+                      " (Fatir 35:43)", align="C", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_xy(pdf.l_margin, band + 8)
 
     def subheading(self, text):
         self.font(13, bold=True)
         self.cell(self.width, 8, text, align=self.start, new_x="LMARGIN", new_y="NEXT")
 
     def heading(self, text):
+        """Titre de section en prune, suivi d'une barre ambre jusqu'au bout de la ligne (comme les titres de l'app)."""
         pdf = self.pdf
         if pdf.get_y() > pdf.h - 60:
             pdf.add_page()
         pdf.ln(3)
-        self.font(15, bold=True, color=GREEN)
+        self.font(15, bold=True, color=PLUM)
+        self._shaping(text)
+        tw = min(pdf.get_string_width(text), self.width - 20)
+        y = pdf.get_y()
         self.cell(self.width, 9, text, align=self.start, new_x="LMARGIN", new_y="NEXT")
-        pdf.set_draw_color(*GOLD)
-        pdf.set_line_width(0.5)
-        pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
+        gap, bar_h = 3, 1.8
+        bar_w = self.width - tw - gap
+        bar_x = pdf.l_margin + tw + gap if self.en else pdf.l_margin
+        pdf.set_fill_color(*AMBER)
+        pdf.rect(bar_x, y + 4.5 - bar_h / 2, bar_w, bar_h, style="F", round_corners=True, corner_radius=bar_h / 2)
         pdf.ln(2)
 
     def row(self, label, value, bold_value=False, value_width=40):
@@ -200,8 +232,8 @@ class _Report:
                 pdf.add_page()
             y = pdf.get_y()
             x = pdf.l_margin if self.en else pdf.w - pdf.r_margin
-            self.font(11, bold=bold, color=GREEN if bold else TEXT)
-            pdf.set_fill_color(0xee, 0xf3, 0xef)
+            self.font(11, bold=bold, color=PLUM if bold else TEXT)
+            pdf.set_fill_color(*CREAM)
             for text, w in zip(cells, widths):
                 if not self.en:
                     x -= w
@@ -211,7 +243,7 @@ class _Report:
                     x += w
             pdf.set_xy(pdf.l_margin, y + 8)
 
-        pdf.set_draw_color(0xdb, 0xe4, 0xdc)
+        pdf.set_draw_color(*LINE)
         pdf.set_line_width(0.2)
         line(headers, bold=True, fill=True)
         for row in rows:
