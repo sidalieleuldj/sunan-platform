@@ -6,6 +6,12 @@
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue)](https://www.python.org/)
 [![Status](https://img.shields.io/badge/Status-Active-green)]()
 
+<p align="center">
+  <img src="docs/screenshot-desktop.png" alt="الواجهة العربية على الحاسوب" width="640">
+  &nbsp;
+  <img src="docs/screenshot-mobile.png" alt="English interface on a phone, dark theme" width="200">
+</p>
+
 ---
 
 ## 📖 نبذة عن المشروع
@@ -137,7 +143,20 @@ Il repose sur la régularité déjà affichée dans le tableau des membres : rie
 2.  **📈 مساري:** مقارنتك بالجيل الرقمي، ومنحنى تطورك عبر الزمن، وتحميل سجلك (CSV).
 3.  **👥 مجموعتي:** انتظام المجموعة وهدفها الأسبوعي، ولوحة المشرف.
 
-المظهر الفاتح والداكن معرّفان في `.streamlit/config.toml` (خط Cairo، زوايا مستديرة، أزرار على شكل حبة)، وبقية التنسيق (الشريط الترحيبي، البطاقات، التبويبات) في CSS أعلى `app.py`، بألوان شفافة تصلح للمظهرين.
+### 🎨 التصميم / Design
+
+- **Palette** : prune `#6d0051` (bandeau, onglets), ambre `#ffb300` (accents, onglet actif, bouton principal),
+  crème `#fee8ba` (cartouche du verset). Titres en **Amiri**, texte en **Cairo**.
+- **En-tête** : bandeau prune avec le verset ﴿ فَلَن تَجِدَ لِسُنَّتِ اللَّهِ تَبْدِيلًا ۖ وَلَن تَجِدَ لِسُنَّتِ اللَّهِ تَحْوِيلًا ﴾
+  (Fatir 35:43), cité en arabe dans les deux langues, avec sa traduction en anglais.
+- **Sens de lecture** : en arabe, la page se lit de droite à gauche et la barre latérale est à droite ; en anglais,
+  de gauche à droite avec la barre à gauche (bloc `RTL_LAYOUT` dans `app.py`, qui s'appuie sur la structure interne
+  de Streamlit : à revérifier après une mise à jour de Streamlit).
+- **Thèmes clair et sombre** : définis dans `.streamlit/config.toml` (`[theme.light]`, `[theme.dark]`) ; l'app suit
+  le réglage de l'appareil, modifiable dans le menu ⋮. Changer de thème ne relance pas le script : le CSS de
+  `app.py` n'utilise que des couleurs lisibles sur les deux fonds.
+- **Téléphone** : en-tête compact, jauges et radar sans barre d'outils Plotly, titres de graphiques hors du graphique.
+- **Icône** : étoile à huit branches (`assets/icon.png`), dans l'onglet du navigateur et en logo de la barre latérale.
 
 ### 🌐 اللغة / Language
 
@@ -177,6 +196,8 @@ sunan/auth.py       ← la connexion Google (optionnelle)
 sunan/report.py     ← le rapport PDF
 sunan/privacy.py    ← la page « الخصوصية والشروط » (?page=privacy)
 sunan/fonts/        ← police Amiri (SIL OFL, voir OFL.txt) pour l'arabe dans le PDF
+assets/icon.png     ← icône de l'app (onglet du navigateur, logo de la barre latérale)
+docs/               ← captures d'écran du README
 tests/              ← les tests automatiques
 ```
 
@@ -205,7 +226,8 @@ un autre compte n'a ni historique ni export.
 
 ### 📄 Rapport PDF / تقرير PDF
 
-Après une analyse, le bouton « 📄 تحميل التقرير (PDF) » télécharge un rapport : scores, diagnostic,
+Après une analyse, le bouton « 📄 تحميل التقرير (PDF) » télécharge un rapport aux couleurs de l'app (en-tête prune
+avec le verset, titres de section suivis d'une barre ambre) : scores, diagnostic,
 cycle civilisationnel, audit du temps, détail de chaque score, régularité (accumulation, série, défis), badges
 (obtenus et prochains),
 sunna du jour, courbe des 30 derniers jours et plan d'action. Le PDF n'est généré qu'au clic.

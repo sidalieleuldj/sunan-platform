@@ -1,3 +1,4 @@
+import base64
 import html
 import time
 from datetime import date, timedelta
@@ -28,7 +29,10 @@ if "lang" not in st.session_state:
     st.session_state["lang"] = "en" if st.query_params.get("lang") == "en" else "ar"
 i18n.set_lang(st.session_state["lang"])
 DIR, ALIGN = ("ltr", "left") if i18n.is_en() else ("rtl", "right")
-st.set_page_config(page_title=T("منصة السُّنَن الرقمية", "Sunan Digital Platform"), page_icon=str(Path(__file__).resolve().parent / "assets" / "icon.png"), layout="wide")
+# Icône de l'app (étoile à huit branches) : onglet du navigateur et logo de la barre latérale
+ICON_PATH = Path(__file__).resolve().parent / "assets" / "icon.png"
+ICON_URI = "data:image/png;base64," + base64.b64encode(ICON_PATH.read_bytes()).decode()
+st.set_page_config(page_title=T("منصة السُّنَن الرقمية", "Sunan Digital Platform"), page_icon=str(ICON_PATH), layout="wide")
 
 # --- 2. THÈME & CSS ---
 # Le thème (clair / sombre) est géré par Streamlit : voir .streamlit/config.toml.
@@ -110,8 +114,7 @@ st.markdown(f"""
     /* Barre latérale */
     .brand {{ display: flex; align-items: center; gap: 12px; direction: {DIR}; margin: -8px 0 8px;
         padding-bottom: 10px; border-bottom: 4px solid {AMBER}; }}
-    .brand .logo {{ width: 48px; height: 48px; border-radius: 50% 50% 8px 8px; display: grid; place-items: center; font-size: 26px;
-        background: linear-gradient(160deg, #86105f, {PLUM_DARK}); border: 2px solid {AMBER}; }}
+    .brand .logo {{ width: 48px; height: 48px; flex: none; border-radius: 11px; box-shadow: 0 3px 10px rgba(74,0,55,0.25); }}
     .brand b {{ display: block; font-size: 1.2rem; font-weight: 700; font-family: "Amiri", serif; }}
     .brand small {{ opacity: 0.65; }}
     [data-testid="stSidebar"] h3 {{ font-size: 1.1rem !important; padding-bottom: 0.2rem; }}
@@ -495,7 +498,7 @@ sunna = daily_sunna_for(today)
 if 'res' not in st.session_state: st.session_state['res'] = None
 
 with st.sidebar:
-    st.markdown(f'<div class="brand"><div class="logo">🕌</div><div><b>{T("منصة السُّنَن", "Sunan Platform")}</b>'
+    st.markdown(f'<div class="brand"><img class="logo" src="{ICON_URI}" alt=""><div><b>{T("منصة السُّنَن", "Sunan Platform")}</b>'
                 f'<small>{T("قِس فعاليتك الحضارية يوماً بيوم", "Measure your civilizational effectiveness, day by day")}</small></div></div>',
                 unsafe_allow_html=True)
     # Langue de l'interface (la valeur est relue en haut du script au passage suivant)
