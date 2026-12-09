@@ -111,7 +111,7 @@ st.markdown(f"""
     [data-testid="stSidebar"] h3 {{ font-size: 1.1rem !important; padding-bottom: 0.2rem; }}
     [data-testid="stSidebar"] hr {{ border: none; height: 3px; background: rgba(255,179,0,0.55); }}
     .sunna-card {{ border-radius: 6px; padding: 12px 16px; margin-bottom: 10px; line-height: 1.8;
-        background: rgba(254,232,186,0.55); color: #2b2228; border-inline-start: 5px solid {AMBER}; }}
+        background: rgba(255,179,0,0.14); border: 1px solid rgba(255,179,0,0.45); border-inline-start: 5px solid {AMBER}; }}
 
     /* Onglets : barre de navigation prune, onglet actif en ambre */
     .stTabs {{ direction: {DIR}; }}
@@ -127,6 +127,12 @@ st.markdown(f"""
     .stTabs [data-testid="stTab"][aria-selected="true"] {{ background: {AMBER} !important; }}
     .stTabs [data-testid="stTab"][aria-selected="true"] p {{ color: #2b2228 !important; }}
 
+    /* Bouton principal : ambre et texte foncé dans les deux thèmes (en sombre, Streamlit écrirait en blanc sur l'ambre) */
+    [data-testid^="stBaseButton-primary"] {{ background: {AMBER} !important; border-color: {AMBER} !important; color: #2b2228 !important; }}
+    [data-testid^="stBaseButton-primary"]:hover {{ background: #e69b00 !important; border-color: #e69b00 !important; }}
+    [data-testid^="stBaseButton-primary"] p {{ color: #2b2228 !important; font-weight: 700; }}
+    [data-testid^="stBaseButton-primary"]:disabled {{ opacity: 0.45; }}
+
     /* Rappel du jour */
     .reminder {{ display: flex; gap: 14px; align-items: center; direction: {DIR}; border-radius: 6px; padding: 14px 18px;
         margin: -0.4rem 0 1rem; background: rgba(255,179,0,0.16); border: 1px solid rgba(255,179,0,0.6);
@@ -140,7 +146,7 @@ st.markdown(f"""
     .step {{ font-size: 2rem; line-height: 1; margin-bottom: 6px; }}
 
     /* Plan d'action */
-    .challenge-box {{ background: rgba(254,232,186,0.18); border-radius: 6px; padding: 18px 22px;
+    .challenge-box {{ background: rgba(255,179,0,0.07); border-radius: 6px; padding: 18px 22px;
         border: 1px solid rgba(255,179,0,0.55); border-top: 5px solid {AMBER}; margin: 8px 0 16px; }}
     .challenge-box h3 {{ margin-top: 0; }}
     .note-item {{ background: rgba(128,128,128,0.08); border-radius: 6px; padding: 8px 12px; margin-top: 8px;
@@ -351,7 +357,7 @@ def show_hero(name, streak, n_badges, day):
     named = name and name != DEFAULT_USER_NAME
     hello = (T(f"أهلاً {html.escape(name)}، ", f"Welcome, {html.escape(name)}. ") if named else "")
     verse = (f'<div class="verse" lang="ar" dir="rtl">{i18n.HERO_VERSE}'
-             f'<small>{T("[فاطر: 43]", "“You will never find any change in the way of God, nor any alteration.” (Fatir 35:43)")}</small></div>')
+             f'<small dir="{DIR}" lang="{"en" if i18n.is_en() else "ar"}">{T("[فاطر: 43]", "“You will never find any change in the way of God, nor any alteration.” (Fatir 35:43)")}</small></div>')
     st.markdown(
         f'<div class="hero"><div class="title"><h1>{T("منصة السُّنَن الرقمية", "Sunan Digital Platform")}</h1>'
         f'<p class="sub">{hello}{T("قِس فعاليتك ومناعتك وتماسكك، وابنِ على عمل الأمس.", "Measure your effectiveness, immunity and cohesion, and build on yesterday’s work.")}</p>'
