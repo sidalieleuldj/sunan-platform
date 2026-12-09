@@ -652,7 +652,7 @@ def test_english_interface_has_no_arabic_left(fake_sheet):
 
     allowed = {"العربية", "علي", "عمر", "زيد"}
     # Le verset de l'en-tête est cité en arabe dans les deux langues (traduction anglaise à côté)
-    shown = _shown_texts(at._tree)
+    shown = [t.replace("\u00a0", " ") for t in _shown_texts(at._tree)]   # espaces insécables autour de ﴿ ﴾
     assert any(i18n.HERO_VERSE in t for t in shown)
     texts = [t.replace(i18n.HERO_VERSE, "") for t in shown]
     leftovers = {w for text in texts for w in _ARABIC.findall(text)} - allowed

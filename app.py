@@ -1,6 +1,7 @@
 import html
 import time
 from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -27,7 +28,7 @@ if "lang" not in st.session_state:
     st.session_state["lang"] = "en" if st.query_params.get("lang") == "en" else "ar"
 i18n.set_lang(st.session_state["lang"])
 DIR, ALIGN = ("ltr", "left") if i18n.is_en() else ("rtl", "right")
-st.set_page_config(page_title=T("منصة السُّنَن الرقمية", "Sunan Digital Platform"), page_icon="🕌", layout="wide")
+st.set_page_config(page_title=T("منصة السُّنَن الرقمية", "Sunan Digital Platform"), page_icon=str(Path(__file__).resolve().parent / "assets" / "icon.png"), layout="wide")
 
 # --- 2. THÈME & CSS ---
 # Le thème (clair / sombre) est géré par Streamlit : voir .streamlit/config.toml.
@@ -36,6 +37,8 @@ st.set_page_config(page_title=T("منصة السُّنَن الرقمية", "Sun
 # (thème Plotly de Streamlit), et les couleurs ci-dessous sont lisibles sur les deux fonds.
 SERIES_COLORS = ["#a8327f", "#e69b00", "#2a9d8f"]  # prune, ambre, sarcelle : lisibles sur fond clair et sombre
 GAUGE_BAR = "#a8327f"
+# Jauges et radar : sans barre d'outils Plotly (sur téléphone, elle reste affichée par-dessus le graphique)
+STATIC_CHART = {"displayModeBar": False}
 PLUM, PLUM_DARK, AMBER, CREAM = "#6d0051", "#4a0037", "#ffb300", "#fee8ba"
 # Motif d'étoiles à huit branches, très discret, en fond de page (gris translucide : clair et sombre)
 PATTERN = ("url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E"
@@ -91,11 +94,14 @@ st.markdown(f"""
     .chip {{ background: rgba(255,179,0,0.16); border: 1px solid rgba(255,179,0,0.7); color: #fff;
         border-radius: 3px; padding: 3px 12px; font-size: 0.9rem; font-weight: 600; }}
 
+    /* Lien d'ancre des titres : inutile ici, et toujours visible sur écran tactile */
+    [data-testid="stHeaderActionElements"] {{ display: none !important; }}
+
     @media (max-width: 640px) {{
-        .hero {{ padding: 20px 18px 18px; gap: 14px; }}
-        .hero h1 {{ font-size: 1.6rem; }}
-        .hero p.sub {{ font-size: 0.95rem; }}
-        .hero .verse {{ border-radius: 18px; font-size: 1.1rem; padding: 10px 16px; }}
+        .hero {{ padding: 16px 14px 14px; gap: 10px; margin-bottom: 1rem; }}
+        .hero h1 {{ font-size: 1.45rem; line-height: 1.3; }}
+        .hero p.sub {{ font-size: 0.9rem; margin-bottom: 10px; }}
+        .hero .verse {{ border-radius: 16px; font-size: 1rem; line-height: 1.7; padding: 8px 12px; }}
         .chip {{ font-size: 0.82rem; padding: 2px 9px; }}
         .stTabs [data-testid="stTab"] {{ padding: 8px 10px !important; }}
         .stTabs [data-testid="stTab"] p {{ font-size: 0.9rem !important; }}
@@ -218,7 +224,7 @@ def create_gauge(value, title):
             'bgcolor': "rgba(0,0,0,0)", 'borderwidth': 2, 'bordercolor': "#e69b00",
             'steps': [{'range': [0, 45], 'color': 'rgba(255, 69, 0, 0.2)'}, {'range': [45, 75], 'color': 'rgba(255, 215, 0, 0.2)'}, {'range': [75, 100], 'color': 'rgba(30, 86, 49, 0.2)'}],
         }))
-    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'family': "Cairo"}, height=220, margin=dict(l=30, r=30, t=40, b=20))
+    fig.update_layout(paper_bgcolor='rgba(0,0,0,0)', font={'family': "Cairo"}, height=230, margin=dict(l=30, r=30, t=56, b=20))
     return fig
 
 def show_explanation(parts):
@@ -356,7 +362,9 @@ def show_hero(name, streak, n_badges, day):
     chips.insert(0, f"🏅 \u2066{n_badges}/{len(badges.ALL_BADGES)}\u2069 " + T("شارات", "badges"))
     named = name and name != DEFAULT_USER_NAME
     hello = (T(f"أهلاً {html.escape(name)}، ", f"Welcome, {html.escape(name)}. ") if named else "")
-    verse = (f'<div class="verse" lang="ar" dir="rtl">{i18n.HERO_VERSE}'
+    # Espaces insécables autour des parenthèses ornées : ﴿ et ﴾ ne passent jamais seuls à la ligne
+    verse_text = i18n.HERO_VERSE.replace("﴿ ", "﴿\u00a0").replace(" ﴾", "\u00a0﴾")
+    verse = (f'<div class="verse" lang="ar" dir="rtl">{verse_text}'
              f'<small dir="{DIR}" lang="{"en" if i18n.is_en() else "ar"}">{T("[فاطر: 43]", "“You will never find any change in the way of God, nor any alteration.” (Fatir 35:43)")}</small></div>')
     st.markdown(
         f'<div class="hero"><div class="title"><h1>{T("منصة السُّنَن الرقمية", "Sunan Digital Platform")}</h1>'
@@ -695,7 +703,7 @@ with tab_today:
         for box, value, title, key in ((k1, eff, tr("الفعالية"), "eff"), (k2, def_s, tr("المناعة"), "def_s"),
                                        (k3, coh, tr("التماسك"), "coh")):
             with box, st.container(border=True, key=f"card_{key}"):
-                st.plotly_chart(create_gauge(value, title), width="stretch")
+                st.plotly_chart(create_gauge(value, title), width="stretch", config=STATIC_CHART)
                 show_explanation(explanation[key])
 
         # 1. TIME AUDIT - Équation du temps de Bennabi
@@ -720,9 +728,10 @@ with tab_today:
         with col_r:
             axes = [tr("الفعالية"), tr("المناعة"), tr("التماسك")]
             fig = go.Figure(go.Scatterpolar(r=[eff, def_s, coh, eff], theta=axes + axes[:1], fill='toself', fillcolor='rgba(168, 50, 127, 0.22)', line=dict(color='#ffb300', width=4)))
-            fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100])), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"),
-                              height=300, margin=dict(l=80, r=80, t=30, b=30))
-            st.plotly_chart(fig, width="stretch")
+            fig.update_layout(polar=dict(bgcolor='rgba(0,0,0,0)', radialaxis=dict(visible=True, range=[0, 100], showticklabels=False),
+                                         angularaxis=dict(tickfont=dict(size=12))), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font=dict(family="Cairo"),
+                              height=300, margin=dict(l=85, r=85, t=40, b=40))
+            st.plotly_chart(fig, width="stretch", config=STATIC_CHART)
 
             # Note du jour : privée, relue seulement par le compte propriétaire du nom (voir sunan/notes.py)
             note_text = ""
@@ -874,17 +883,18 @@ with tab_path:
                 )
 
             fig_h.update_layout(
-                title=T("📈 مسار تطورك التاريخي (النقاط: قيمة اليوم · الخطوط: متوسط 7 أيام)",
-                        "📈 Your progress over time (dots: daily value · lines: 7-day average)"),
                 paper_bgcolor='rgba(0,0,0,0)',
                 plot_bgcolor='rgba(0,0,0,0)',
                 font=dict(family="Cairo"),
                 yaxis=dict(range=[0, 100], title=T("النقاط", "Points"), gridcolor='rgba(128,128,128,0.2)'),
-                xaxis=dict(title=T("التاريخ", "Date"), showgrid=False),
+                xaxis=dict(showgrid=False),
                 hovermode="x unified",
                 legend=dict(orientation='h', y=-0.2),
-                margin=dict(r=80),
+                margin=dict(r=80, t=30),
             )
+            # Titre hors du graphique : un titre Plotly ne passe pas à la ligne et serait coupé sur téléphone
+            st.markdown(f"**{T('📈 مسار تطورك التاريخي', '📈 Your progress over time')}**")
+            st.caption(T("النقاط: قيمة اليوم · الخطوط: متوسط 7 أيام", "Dots: daily value · lines: 7-day average"))
             st.plotly_chart(fig_h, width="stretch")
             with st.expander(T("📋 جدول القيم", "📋 Table of values")):
                 table = trend[[c for c, _ in INDICATORS]].round(1)
