@@ -1,0 +1,55 @@
+plugins {
+    id "com.android.application"
+}
+
+def sunanUrl = (project.findProperty("sunanUrl") ?: "").toString().trim()
+if (!sunanUrl.startsWith("https://") || sunanUrl.contains("VOTRE-APP")) {
+    throw new GradleException("Indiquez l'adresse https de l'app Streamlit : -PsunanUrl=https://... ou dans android/gradle.properties")
+}
+def sunanHost = new URI(sunanUrl).host
+
+android {
+    namespace "dz.sunan.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "dz.sunan.app"
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        manifestPlaceholders = [hostName: sunanHost, defaultUrl: sunanUrl]
+    }
+
+    // Signature : si un keystore est fourni (variables d'environnement), l'APK release est signé avec ;
+    // sinon le build debug suffit pour installer l'app sur un téléphone.
+    signingConfigs {
+        release {
+            if (System.getenv("SUNAN_KEYSTORE")) {
+                storeFile file(System.getenv("SUNAN_KEYSTORE"))
+                storePassword System.getenv("SUNAN_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("SUNAN_KEY_ALIAS")
+                keyPassword System.getenv("SUNAN_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("SUNAN_KEYSTORE")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Bibliothèque officielle Google pour les Trusted Web Activities (coquille Chrome).
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

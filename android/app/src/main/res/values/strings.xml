@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">السنن</string>
+    <!-- Lien vers le site : sans fichier assetlinks.json sur le domaine, Chrome garde la barre d'adresse. -->
+    <string name="asset_statements" translatable="false">[]</string>
+</resources>
