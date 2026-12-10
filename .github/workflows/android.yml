@@ -1,6 +1,10 @@
 name: Android APK
 
-# Construit l'APK de la coquille Chrome (dossier android/) et le publie comme artefact du workflow.
+# Construit l'application Android (dossier android/) :
+# - APK de test (debug), installable directement sur un téléphone ;
+# - AAB signé pour le Play Store, seulement si les secrets de la clé de signature existent
+#   (SUNAN_KEYSTORE_BASE64, SUNAN_KEYSTORE_PASSWORD, SUNAN_KEY_ALIAS, SUNAN_KEY_PASSWORD).
+# La clé ne figure jamais dans le dépôt : elle est recréée sur la machine de GitHub le temps du build.
 on:
   workflow_dispatch:
   push:
@@ -23,10 +27,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.14.3"
-      - name: Construire l'APK
+
+      - name: Construire l'APK de test
         working-directory: android
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: sunan-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Construire l'AAB signé (Play Store)
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SUNAN_KEYSTORE_BASE64 }}
+          SUNAN_KEYSTORE_PASSWORD: ${{ secrets.SUNAN_KEYSTORE_PASSWORD }}
+          SUNAN_KEY_ALIAS: ${{ secrets.SUNAN_KEY_ALIAS }}
+          SUNAN_KEY_PASSWORD: ${{ secrets.SUNAN_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::notice::Pas de clé de signature dans les secrets : AAB non construit (voir android/PLAY_STORE.md)."
+            exit 0
+          fi
+          export SUNAN_KEYSTORE="$RUNNER_TEMP/upload.keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$SUNAN_KEYSTORE"
+          gradle bundleRelease --no-daemon
+          rm -f "$SUNAN_KEYSTORE"
+          echo "AAB_READY=1" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: env.AAB_READY == '1'
+        with:
+          name: sunan-aab-play-store
+          path: android/app/build/outputs/bundle/release/app-release.aab

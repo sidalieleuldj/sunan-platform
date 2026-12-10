@@ -10,14 +10,15 @@ def sunanHost = new URI(sunanUrl).host
 
 android {
     namespace "dz.sunan.app"
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "dz.sunan.app"
         minSdk 21
-        targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        targetSdk 36
+        // Chaque construction sur GitHub augmente le numéro de version (exigé par Google Play pour chaque envoi).
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionName "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
         manifestPlaceholders = [hostName: sunanHost, defaultUrl: sunanUrl]
     }
 
