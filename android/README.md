@@ -11,7 +11,7 @@ Il faut le SDK Android (plateforme 35, build-tools 35) et Java 17 ou plus.
 
 ```bash
 cd android
-gradle assembleDebug -PsunanUrl=https://VOTRE-APP.streamlit.app/
+gradle assembleDebug   # adresse lue dans gradle.properties (sunanUrl)
 # APK : app/build/outputs/apk/debug/app-debug.apk
 ```
 
